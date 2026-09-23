@@ -13,6 +13,10 @@
 				<BatteryIcon class="tab-icon" :soc="batterySoc || 0" :mode="batteryMode" />
 			</Item>
 
+			<Item v-if="loadManagementActive" to="/load" :label="$t('tabBar.load')">
+				<LoadGaugeIcon class="tab-icon" />
+			</Item>
+
 			<Item to="/forecast" :label="$t('tabBar.forecast')">
 				<ForecastGraphIcon class="tab-icon" />
 			</Item>
@@ -52,6 +56,7 @@ import "@h2d2/shopicons/es/regular/lightning";
 import ForecastGraphIcon from "../MaterialIcon/ForecastGraph.vue";
 import SessionsIcon from "../MaterialIcon/Sessions.vue";
 import SankeyIcon from "../MaterialIcon/Sankey.vue";
+import LoadGaugeIcon from "../MaterialIcon/LoadGauge.vue";
 import BatteryIcon from "../Energyflow/BatteryIcon.vue";
 import Item from "./Item.vue";
 import MoreItem from "./MoreItem.vue";
@@ -64,6 +69,7 @@ import {
 	type Battery,
 	type Vehicle,
 } from "@/types/evcc";
+import type { LoadState } from "@/types/supercharge";
 
 export default defineComponent({
 	name: "BottomTabBar",
@@ -72,6 +78,7 @@ export default defineComponent({
 		ForecastGraphIcon,
 		SessionsIcon,
 		SankeyIcon,
+		LoadGaugeIcon,
 		Item,
 		MoreItem,
 	},
@@ -91,6 +98,7 @@ export default defineComponent({
 		installed: String,
 		availableVersion: String,
 		customBrand: String,
+		supercharging: { type: Object as PropType<LoadState> },
 	},
 	computed: {
 		hidden() {
@@ -99,15 +107,18 @@ export default defineComponent({
 		batterySoc() {
 			return this.battery?.soc;
 		},
+		loadManagementActive(): boolean {
+			return !!this.supercharging && (this.supercharging.enabled || this.supercharging.configured);
+		},
 		batteryConfigured() {
 			return (this.battery?.devices?.length ?? 0) > 0;
 		},
 		// six tabs do not fit a phone, sessions moves into the more menu there
-		hideSessions() {
-			return this.batteryConfigured;
+		hideSessions(): boolean {
+			return this.batteryConfigured || this.loadManagementActive;
 		},
 		moreActive() {
-			const mainTabs = ["/", "/energy", "/battery", "/forecast", "/sessions"];
+			const mainTabs = ["/", "/energy", "/battery", "/load", "/forecast", "/sessions"];
 			return !mainTabs.includes(this.$route.path);
 		},
 	},
