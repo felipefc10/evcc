@@ -108,7 +108,10 @@ export default defineComponent({
 			return this.battery?.soc;
 		},
 		loadManagementActive(): boolean {
-			return !!this.supercharging && (this.supercharging.enabled || this.supercharging.configured);
+			return (
+				!!this.supercharging &&
+				(this.supercharging.enabled || this.supercharging.configured)
+			);
 		},
 		batteryConfigured() {
 			return (this.battery?.devices?.length ?? 0) > 0;
