@@ -420,11 +420,13 @@ func (m *Manager) clampLocked(name string, current, minA float64, enabled bool, 
 	if i := m.lpIndex(name); i >= 0 {
 		switch l := m.lps[i]; {
 		case l.finished != "":
-			// only ever lowers: a stopped car is not started again (no command wakes a finished car)
+			// no command wakes a finished car: a stopped one is not started again, and a running one
+			// is not stopped either when evcc's mode stops wanting current (the end of a cheap window).
+			// It draws nothing, and once it charges by itself it is no longer finished.
 			if !enabled {
 				return 0
 			}
-			return math.Min(current, float64(l.rest))
+			return math.Max(float64(l.rest), minA) // below the minimum would be a stop
 		case l.commanded:
 			return math.Min(current, float64(m.ctl.SetpointOf(name)))
 		}
