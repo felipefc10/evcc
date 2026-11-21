@@ -44,6 +44,7 @@ type LpView struct {
 	Forecast         Forecast   `json:"forecast"`
 	FeedAgeS         *float64   `json:"feedAgeS"`
 	VehicleAPI       bool       `json:"vehicleApi"`
+	Finished         string     `json:"finished,omitempty"` // why the car finished by itself
 }
 
 // MeterView is the meter as published
@@ -250,7 +251,7 @@ func (m *Manager) stateLocked() State {
 		v := LpView{
 			Index: l.index, Name: l.name, Title: ls.Title, Vehicle: ls.Vehicle, Mode: ls.Mode,
 			Priority: ls.Priority, Connected: ls.Connected, Charging: ls.Charging,
-			Wants:   ls.wants(),
+			Wants: l.wants(ls), Finished: l.finished,
 			DemandA: ls.DemandA, MinA: ls.MinA, MaxA: m.carMaxA(lc, ls), Phases: max(ls.Phases, 1),
 			Paused: true, Fast: lc.Fast, Soc: ls.Soc, LimitSoc: ls.LimitSoc, VehicleAPI: ls.VehicleAPI,
 			Forecast: m.forecast(l, ls),

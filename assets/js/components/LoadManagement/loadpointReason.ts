@@ -21,6 +21,7 @@ export function waitReason(lp: LoadLoadpoint, state: LoadState, t: T): string {
 // The one sentence a loadpoint card owes its reader: why a car gets what it gets.
 export function loadpointReason(lp: LoadLoadpoint, state: LoadState, f: ReasonFormat): string {
   if (!lp.connected) return f.t("loadManagement.reason.notConnected");
+  if (lp.finished) return f.t("loadManagement.reason.finished");
   if (lp.stoodOffS > 0) {
     return f.t("loadManagement.reason.stoodOff", { time: f.duration(lp.stoodOffS) });
   }
