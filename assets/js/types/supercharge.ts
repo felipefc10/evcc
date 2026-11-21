@@ -42,6 +42,7 @@ export interface LoadLoadpoint {
   forecast: LoadForecast;
   feedAgeS: number | null;
   vehicleApi: boolean;
+  finished?: string;
 }
 
 // where car detection places a car configured on a dumb charger
@@ -205,6 +206,8 @@ export interface LoadLpConfig {
   tempTopic: string;
   maxTopic: string;
   leaseTopic: string;
+  stateTopic: string;
+  doneValue: string;
 }
 
 export interface LoadConfig {
