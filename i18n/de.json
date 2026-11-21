@@ -1690,6 +1690,7 @@
     "reason": {
       "notConnected": "Nicht angesteckt",
       "stoodOff": "Bekommt Strom und nimmt keinen, pausiert für {time}. Sein Anteil geht an das andere Auto. Meist das Ladelimit des Autos selbst.",
+      "finished": "Von selbst fertig. Sein Anteil geht an die anderen Lader, bis es wieder Strom will.",
       "notWanted": "Lädt gerade nicht",
       "disabled": "Lastmanagement ist aus",
       "standby": "Lastmanagement startet mit dem ersten Ladevorgang",
@@ -1748,6 +1749,8 @@
       "measureUnit": "Einheit",
       "tempTopic": "Ladertemperatur (MQTT)",
       "leaseTopic": "Frist-Topic des Laders",
+      "stateTopic": "Ladezustand des Autos",
+      "doneValue": "Wert für fertig",
       "maxTopic": "Fahrzeug-Maximum (MQTT)",
       "tiles": {
         "expected": "Erwartete mittlere Leistung",
@@ -1921,6 +1924,8 @@
       "maxTopicShort": "Optionales Topic mit dem höchsten Strom, den das Auto gerade annimmt.",
       "tempTopicShort": "Optionales Topic mit der Wallbox-Temperatur in °C.",
       "leaseTopicShort": "Optional, für eine Lader-Bridge mit Frist-Unterstützung (ihr Topic …/lease/set). evcc sendet den Strom mit einer Frist in jedem Regelschritt; erneuert evcc sie nicht mehr, fällt der Lader selbst auf den Rückfallstrom zurück.",
+      "stateTopicShort": "Optionales Topic mit dem eigenen Ladezustand des Autos (TeslaMate: …/charging_state). Solange es den Wert unten meldet, ist das Auto von selbst fertig und sein Anteil geht an die anderen Lader; jeder andere Wert heißt, es will wieder Strom. Ohne Topic gilt ein Auto als fertig, das an seinem Limit keinen Strom mehr nimmt.",
+      "doneValueShort": "Der Zustand, der heißt, dass das Auto von selbst fertig ist. TeslaMate: Complete.",
       "notSet": "Nicht gesetzt",
       "unitReadings": "Werte",
       "fastOf": "{name} schnelle Wallbox",

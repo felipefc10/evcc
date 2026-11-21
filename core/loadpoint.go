@@ -2463,6 +2463,7 @@ func (lp *Loadpoint) publishSocAndRange() {
 		apiLimitSoc = int(*limitR)
 		// https://github.com/evcc-io/evcc/issues/13349
 		lp.publish(keys.VehicleLimitSoc, float64(*limitR))
+		lp.scCarLimit.Store(*limitR)
 	}
 
 	lp.RLock()

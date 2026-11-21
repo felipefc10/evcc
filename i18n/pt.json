@@ -1691,6 +1691,7 @@
     "reason": {
       "notConnected": "Não ligado",
       "stoodOff": "Tem corrente disponível e não a usa, em pausa durante {time}. A sua parte vai para o outro carro. Normalmente é o limite de carga do próprio carro.",
+      "finished": "Terminou sozinho. A sua parte vai para os outros carregadores até voltar a pedir.",
       "notWanted": "Não está a carregar agora",
       "disabled": "A gestão de carga está desligada",
       "standby": "A gestão de carga começa com o primeiro carregamento",
@@ -1749,6 +1750,8 @@
       "measureUnit": "Unidade",
       "tempTopic": "Temperatura do carregador (MQTT)",
       "leaseTopic": "Tópico de prazo do carregador",
+      "stateTopic": "Estado de carga do carro",
+      "doneValue": "Valor de terminado",
       "maxTopic": "Máximo do carro (MQTT)",
       "tiles": {
         "expected": "Potência média esperada",
@@ -1922,6 +1925,8 @@
       "maxTopicShort": "Tópico opcional com a corrente máxima que o carro aceita agora.",
       "tempTopicShort": "Tópico opcional com a temperatura do carregador em °C.",
       "leaseTopicShort": "Opcional, para uma bridge de carregador que aceite prazos (o seu tópico …/lease/set). O evcc envia a corrente com um prazo em cada passo de controlo; se o evcc deixar de o renovar, o carregador desce sozinho para a corrente de recurso.",
+      "stateTopicShort": "Tópico opcional com o estado de carga do próprio carro (TeslaMate: …/charging_state). Enquanto indicar o valor abaixo, o carro terminou sozinho e a sua parte vai para os outros carregadores; qualquer outro valor quer dizer que volta a pedir energia. Sem ele, um carro que deixa de consumir no seu limite conta como terminado.",
+      "doneValueShort": "O estado que quer dizer que o carro terminou sozinho. TeslaMate: Complete.",
       "notSet": "Não definido",
       "unitReadings": "leituras",
       "fastOf": "Carregador rápido {name}",

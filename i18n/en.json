@@ -1690,6 +1690,7 @@
     "reason": {
       "notConnected": "Not plugged in",
       "stoodOff": "Offered current and taking none, standing down for {time}. Its share goes to the other car. Usually the car's own charge limit.",
+      "finished": "Finished by itself. Its share goes to the other chargers until it asks again.",
       "notWanted": "Not charging right now",
       "disabled": "Load management is off",
       "standby": "Load management starts with the first charge",
@@ -1748,6 +1749,8 @@
       "measureUnit": "Unit",
       "tempTopic": "Charger temperature (°C)",
       "leaseTopic": "Charger lease topic",
+      "stateTopic": "Car charging state",
+      "doneValue": "Value meaning finished",
       "maxTopic": "Car maximum (A)",
       "tiles": {
         "expected": "Expected average power",
@@ -1921,6 +1924,8 @@
       "maxTopicShort": "Optional topic with the most current the car accepts now.",
       "tempTopicShort": "Optional topic with the charger temperature in °C.",
       "leaseTopicShort": "Optional, for a charger bridge that supports leases (its …/lease/set topic). evcc sends the current with a deadline every control step; if evcc stops renewing it, the charger drops to the fallback current by itself.",
+      "stateTopicShort": "Optional topic with the car's own charging state (TeslaMate: …/charging_state). While it says the value below, the car has finished by itself and its share goes to the other chargers; any other value means it asks for power again. Without it, a car that stops drawing at its limit counts as finished.",
+      "doneValueShort": "The state that means the car finished by itself. TeslaMate: Complete.",
       "notSet": "Not set",
       "unitReadings": "readings",
       "fastOf": "{name} fast charger",

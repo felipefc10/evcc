@@ -23,8 +23,14 @@ func (superchargeStore) Load(key string, v any) error {
 	return settingsdb.Json(key, v)
 }
 
+// Save writes through at once: evcc flushes settings only every minute and on a clean shutdown,
+// so a crash right after a change (load management switched on, a lease topic) would undo it.
+// Saves are rare: a config change, learned behaviour every few minutes, a finished burst.
 func (superchargeStore) Save(key string, v any) error {
-	return settingsdb.SetJson(key, v)
+	if err := settingsdb.SetJson(key, v); err != nil {
+		return err
+	}
+	return settingsdb.Persist()
 }
 
 // superchargeSubscribe subscribes to a topic on evcc's own MQTT connection
