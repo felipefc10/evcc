@@ -57,6 +57,7 @@ type LpState struct {
 	ChargeCurrents   []float64
 	Soc              float64
 	LimitSoc         int
+	CarLimitSoc      int // the car's own limit, 0 when it reports none
 	RemainingWh      float64
 	ChargedWh        float64
 	VehicleAPI       bool // a dumb charger driven through the car's api
@@ -91,6 +92,10 @@ type LpConfig struct {
 	MaxTopic string `json:"maxTopic"`
 	// LeaseTopic is the charger bridge's lease command topic (see lease.go), empty for none
 	LeaseTopic string `json:"leaseTopic"`
+	// StateTopic is an MQTT topic with the car's charging state (see finished.go), empty for none
+	StateTopic string `json:"stateTopic"`
+	// DoneValue is the StateTopic value meaning the car finished by itself
+	DoneValue string `json:"doneValue"`
 }
 
 // Config is the persisted configuration, settings included
@@ -142,6 +147,10 @@ func (c *Config) sanitize() {
 		v.TempTopic = strings.TrimSpace(v.TempTopic)
 		v.MaxTopic = strings.TrimSpace(v.MaxTopic)
 		v.LeaseTopic = strings.TrimSpace(v.LeaseTopic)
+		v.StateTopic = strings.TrimSpace(v.StateTopic)
+		if v.DoneValue = strings.TrimSpace(v.DoneValue); v.DoneValue == "" {
+			v.DoneValue = "Complete"
+		}
 		if v.MeasureUnit != "W" {
 			v.MeasureUnit = "A"
 		}
@@ -195,6 +204,12 @@ type managedLp struct {
 	lastT     float64
 	recent    [][3]float64 // slot, Wh, s
 	standSaid int64
+
+	finished   string // why the car finished by itself, empty while it is not (finished.go)
+	finishedAt int    // the limit it finished at, 0 when its state said so
+	rest       int    // A per phase a finished loadpoint is held at
+	stateSeen  string // last state topic value acted on
+	idleSeen   bool   // seen not charging since it finished
 }
 
 type feedValue struct {
@@ -245,6 +260,7 @@ type Manager struct {
 	checkedAt    time.Time
 
 	feeds   map[string]feedValue
+	texts   map[string]string // state topics, latest message
 	feedsMu sync.Mutex
 	subbed  map[string]bool
 
@@ -277,6 +293,7 @@ func NewManager(log *util.Logger, store Store, sub Subscriber, pub func(string, 
 		cfg:      DefaultConfig(),
 		learner:  NewLearner(),
 		feeds:    map[string]feedValue{},
+		texts:    map[string]string{},
 		subbed:   map[string]bool{},
 		leased:   map[string]string{},
 		leaseSeq: leaseSeqStart(),
@@ -391,7 +408,7 @@ func (m *Manager) clampLocked(name string, current, minA float64, enabled bool, 
 	}
 
 	if !m.armed {
-		if current > 0 {
+		if current > 0 && !m.finishedLocked(name) {
 			m.requestArm("a loadpoint wants to charge")
 		}
 		return hold()
@@ -400,8 +417,17 @@ func (m *Manager) clampLocked(name string, current, minA float64, enabled bool, 
 		// the loop is not (yet) answering: never more than the minimum
 		return math.Min(hold(), math.Max(minA, 0))
 	}
-	if i := m.lpIndex(name); i >= 0 && m.lps[i].commanded {
-		return math.Min(current, float64(m.ctl.SetpointOf(name)))
+	if i := m.lpIndex(name); i >= 0 {
+		switch l := m.lps[i]; {
+		case l.finished != "":
+			// only ever lowers: a stopped car is not started again (no command wakes a finished car)
+			if !enabled {
+				return 0
+			}
+			return math.Min(current, float64(l.rest))
+		case l.commanded:
+			return math.Min(current, float64(m.ctl.SetpointOf(name)))
+		}
 	}
 	return hold()
 }
@@ -471,12 +497,15 @@ func (m *Manager) standby(ctx context.Context) {
 		return
 	}
 	why := m.armedWhy
-	for _, st := range states {
+	for i, st := range states {
 		if st.Charging {
 			why = "a loadpoint is charging"
 			break
 		}
-		if st.Connected && st.DemandA > 0 && why == "" {
+		// a car that finished by itself does not arm the loop, but its state is still followed
+		l := m.lps[i]
+		m.updateFinishedLocked(l, st, m.cfg.Loadpoints[l.name], lastCycleAmps(st, 230), false)
+		if st.Connected && st.DemandA > 0 && why == "" && l.finished == "" {
 			why = "a loadpoint wants to charge"
 		}
 	}
@@ -701,7 +730,8 @@ func (m *Manager) step(ctx context.Context) {
 			}
 		}
 
-		wants := st.wants()
+		m.updateFinishedLocked(l, st, c, measured, stale)
+		wants := l.wants(st)
 		minA := st.MinA * float64(phases)
 		maxA := m.carMaxA(c, st) * float64(phases)
 		if p, ok := m.probes[l.name]; ok {
@@ -775,6 +805,14 @@ func (m *Manager) step(ctx context.Context) {
 			continue
 		}
 		l := m.lps[i]
+		if l.finished != "" {
+			// capped at the rest current while enabled, left alone when stopped, whatever the
+			// controller does with a loadpoint that wants nothing
+			if states[i].Enabled {
+				l.setWant(l.rest, false)
+			}
+			continue
+		}
 		amps := 0
 		if c.Act == ActSet {
 			m.learner.Command(LearnKey(c.Key, states[i].Vehicle), sm.T, lps[i].MeasuredA, float64(c.Amps), states[i].Title)
@@ -786,6 +824,11 @@ func (m *Manager) step(ctx context.Context) {
 		l.setWant(amps, c.Repeat)
 	}
 
+	for i, l := range m.lps {
+		if until, ok := tel.StoodOff[l.name]; ok && until != l.standSaid {
+			m.finishByLimitLocked(l, states[i], cfgs[i])
+		}
+	}
 	m.noteOutcomeLocked(sm, lps, now)
 
 	m.publishLeasesLocked(tel)
@@ -1202,17 +1245,37 @@ func (m *Manager) subscribe() {
 		return
 	}
 	m.mu.Lock()
-	var topics []string
+	var topics, texts []string
 	for _, c := range m.cfg.Loadpoints {
 		for _, t := range []string{c.MeasureTopic, c.TempTopic, c.MaxTopic} {
 			if t != "" && !m.subbed[t] {
 				topics = append(topics, t)
 			}
 		}
+		if t := c.StateTopic; t != "" && !m.subbed[t] && !slices.Contains(texts, t) {
+			texts = append(texts, t)
+		}
 	}
 	m.mu.Unlock()
+
+	subscribe := func(topic string, handler func(string)) {
+		if err := m.sub(topic, handler); err != nil {
+			m.log.WARN.Printf("subscribe %s: %v", topic, err)
+			return
+		}
+		m.mu.Lock()
+		m.subbed[topic] = true
+		m.mu.Unlock()
+	}
+	for _, topic := range texts {
+		subscribe(topic, func(payload string) {
+			m.feedsMu.Lock()
+			m.texts[topic] = strings.TrimSpace(payload)
+			m.feedsMu.Unlock()
+		})
+	}
 	for _, topic := range topics {
-		err := m.sub(topic, func(payload string) {
+		subscribe(topic, func(payload string) {
 			v, err := strconv.ParseFloat(strings.TrimSpace(payload), 64)
 			if err != nil || math.IsNaN(v) || math.IsInf(v, 0) {
 				return
@@ -1221,13 +1284,6 @@ func (m *Manager) subscribe() {
 			m.feeds[topic] = feedValue{v: v, at: time.Now()}
 			m.feedsMu.Unlock()
 		})
-		if err != nil {
-			m.log.WARN.Printf("subscribe %s: %v", topic, err)
-			continue
-		}
-		m.mu.Lock()
-		m.subbed[topic] = true
-		m.mu.Unlock()
 	}
 }
 
