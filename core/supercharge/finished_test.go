@@ -312,3 +312,15 @@ func TestFinishedHandBackIsRunningAtTheRestCurrent(t *testing.T) {
 	assert.GreaterOrEqual(t, m.ctl.SetpointOf("lp-2"), 7, "at least the rest current")
 	assert.Greater(t, m.Clamp("lp-2", 32, 2, true, 7), 0.0, "its own cycle does not stop it")
 }
+
+func TestFinishedRunningCarIsNotStopped(t *testing.T) {
+	// 08:00, the cheap window ends: evcc's mode stops wanting current. A stop would wake the
+	// finished car, so it stays enabled at the rest current, which it does not draw anyway
+	m, _, _ := twoCars(t, LpConfig{StateTopic: tmState})
+	say(m, "Complete")
+	advance(m, 1)
+	require.NotEmpty(t, view(m, "lp-2").Finished)
+	assert.Equal(t, 7.0, m.Clamp("lp-2", 0, 2, true, 16), "no stop for a running finished car")
+	assert.Equal(t, 7.0, m.Clamp("lp-2", 32, 2, true, 7), "no raise either")
+	assert.Equal(t, 0.0, m.Clamp("lp-2", 32, 2, false, 0), "no start")
+}
