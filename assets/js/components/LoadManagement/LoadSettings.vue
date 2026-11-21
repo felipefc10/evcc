@@ -323,6 +323,45 @@
 									{{ $t("loadManagement.settings.leaseTopicShort") }}
 								</div>
 							</div>
+							<div>
+								<label class="feed-label" :for="`lm-state-${lp.index}`">
+									{{ $t("loadManagement.settings.stateTopic") }}
+								</label>
+								<input
+									:id="`lm-state-${lp.index}`"
+									:placeholder="$t('loadManagement.settings.notSet')"
+									class="form-control font-monospace"
+									type="text"
+									:value="lpConfig(lp.name).stateTopic"
+									@change="
+										saveLp(lp.name, {
+											stateTopic: ($event.target as HTMLInputElement).value,
+										})
+									"
+								/>
+								<div class="form-text">
+									{{ $t("loadManagement.settings.stateTopicShort") }}
+								</div>
+							</div>
+							<div v-if="lpConfig(lp.name).stateTopic">
+								<label class="feed-label" :for="`lm-done-${lp.index}`">
+									{{ $t("loadManagement.settings.doneValue") }}
+								</label>
+								<input
+									:id="`lm-done-${lp.index}`"
+									class="form-control font-monospace"
+									type="text"
+									:value="lpConfig(lp.name).doneValue"
+									@change="
+										saveLp(lp.name, {
+											doneValue: ($event.target as HTMLInputElement).value,
+										})
+									"
+								/>
+								<div class="form-text">
+									{{ $t("loadManagement.settings.doneValueShort") }}
+								</div>
+							</div>
 						</div>
 						<Feedback :msg="feedback[`lp-${lp.name}`]" />
 						<div
@@ -941,6 +980,8 @@ export default defineComponent({
 					tempTopic: "",
 					maxTopic: "",
 					leaseTopic: "",
+					stateTopic: "",
+					doneValue: "Complete",
 				}
 			);
 		},
