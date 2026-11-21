@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"sync"
+	"sync/atomic"
 
 	"github.com/evcc-io/evcc/api"
 	"github.com/evcc-io/evcc/core/supercharge"
@@ -21,6 +22,8 @@ type loadpointSupercharge struct {
 	scMaxA   float64 // effective max current of the last cycle
 	scLpMin  float64 // loadpoint min current of the last cycle
 	scPhases int     // active phases of the last cycle
+
+	scCarLimit atomic.Int64 // the car's own charge limit in %, 0 when it reports none
 }
 
 // superchargeRegister attaches the load manager to this loadpoint
@@ -83,6 +86,7 @@ func (lp *Loadpoint) SuperchargeState() supercharge.LpState {
 		ChargePowerW:     lp.chargePower,
 		Soc:              soc,
 		LimitSoc:         limitSoc,
+		CarLimitSoc:      int(lp.scCarLimit.Load()),
 		RemainingWh:      lp.chargeRemainingEnergy * 1e3,
 		ChargedWh:        charged,
 		VehicleAPI:       fmt.Sprintf("%T", lp.charger) == "*charger.VehicleApi", // without importing the charger package
