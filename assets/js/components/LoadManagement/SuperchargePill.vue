@@ -1,5 +1,5 @@
 <template>
-	<span class="sc-wrap" :class="{ 'sc-wrap--stacked': stacked }">
+	<span class="sc-wrap">
 		<button
 			type="button"
 			class="btn btn-pill sc-pill"
@@ -23,10 +23,10 @@
 			>
 				<path d="M13 2 4 14h7l-1 8 9-12h-7z" />
 			</svg>
-			<span class="sc-label">{{ stacked ? shortLabel : fullLabel }}</span>
+			<span class="sc-label">{{ shortLabel }}</span>
 		</button>
 		<span
-			v-if="stacked && (reserve || line)"
+			v-if="reserve || line"
 			class="sc-until"
 			data-testid="supercharge-until"
 			:title="line"
@@ -38,11 +38,11 @@
 <script lang="ts">
 import { defineComponent, type PropType } from "vue";
 import formatter from "@/mixins/formatter";
-import { dayOffset, fmtDayShort } from "./format";
+import { dayOffset, fmtDay } from "./format";
 
 // Supercharge on a loadpoint: off it reads "Supercharge", on it says until when, paused it
-// says so. Either way a press opens the dialog that sets or ends it. Narrow columns use
-// `stacked`: the word in the pill, the stop time on a line of its own below.
+// says so. Either way a press opens the dialog that sets or ends it. The pill holds the word,
+// the stop time sits on a line of its own below, so it fits narrow columns.
 export default defineComponent({
 	name: "SuperchargePill",
 	mixins: [formatter],
@@ -52,8 +52,7 @@ export default defineComponent({
 		active: Boolean,
 		paused: Boolean,
 		until: { type: String as PropType<string | null>, default: null },
-		stacked: Boolean,
-		// shown under a stacked pill when supercharge is off, e.g. why the car waits
+		// shown under the pill when supercharge is off, e.g. why the car waits
 		note: { type: String, default: "" },
 		// keep the line's height even when empty, so neighbouring cards line up
 		reserve: Boolean,
@@ -64,11 +63,10 @@ export default defineComponent({
 		when(): string {
 			if (!this.until) return "";
 			const d = new Date(this.until);
-			const days = dayOffset(d, new Date());
+			const now = new Date();
 			const time = this.fmtHourMinute(d);
-			if (days <= 0) return time;
-			if (days === 1) return `${this.$t("loadManagement.supercharge.tomorrowLower")} ${time}`;
-			return `${fmtDayShort(d, this.$i18n.locale)} ${time}`;
+			if (dayOffset(d, now) <= 0) return time;
+			return `${fmtDay(d, now, (k) => this.$t(k), this.$i18n.locale, true)} ${time}`;
 		},
 		fullLabel(): string {
 			if (!this.active) return this.$t("loadManagement.supercharge.label");
@@ -103,8 +101,6 @@ export default defineComponent({
 .sc-wrap {
 	display: inline-flex;
 	max-width: 100%;
-}
-.sc-wrap--stacked {
 	flex-direction: column;
 	align-items: center;
 	gap: 0.2rem;

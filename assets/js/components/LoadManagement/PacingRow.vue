@@ -117,6 +117,8 @@ const DEFAULT = "1:10, 2:5, 3:3.3, 5:2, 10:1, 20:0.5";
 interface Row {
 	a: number;
 	s: number;
+	// added here and not saved yet
+	fresh?: boolean;
 }
 
 const parse = (text: string): Row[] =>
@@ -132,8 +134,11 @@ const rowsText = (rows: Row[]): string =>
 
 const DEFAULT_TEXT = rowsText(parse(DEFAULT));
 
-// a row with a box still empty
-const isDraft = (r: Row): boolean => !Number.isFinite(r.a) || !Number.isFinite(r.s);
+const isEmpty = (r: Row): boolean => !Number.isFinite(r.a) || !Number.isFinite(r.s);
+
+// a new row with a box still empty; a saved row emptied again is invalid instead, as a
+// draft it would be left out of the save and so deleted
+const isDraft = (r: Row): boolean => !!r.fresh && isEmpty(r);
 
 // A cadence table as rows of "at least this many amps waits this many seconds".
 // The server keeps the "1:10, 2:5" text form; this only edits it row by row.
@@ -186,14 +191,20 @@ export default defineComponent({
 			this.$emit("change", v);
 		},
 		emit() {
-			// a row with amps at or below zero, or negative seconds, is refused like any number
+			// a row with amps at or below zero, negative seconds or an emptied box of a saved
+			// row is refused like any number, and the saved table stays as it was
 			const bad = this.rows.find(
-				(r) => (Number.isFinite(r.a) && r.a <= 0) || (Number.isFinite(r.s) && r.s < 0)
+				(r) =>
+					(!r.fresh && isEmpty(r)) ||
+					(Number.isFinite(r.a) && r.a <= 0) ||
+					(Number.isFinite(r.s) && r.s < 0)
 			);
 			this.rowError = bad ? this.$t("loadManagement.settings.pacing.invalid") : "";
 			if (bad) return;
 			const valid = this.rows.filter((r) => !isDraft(r) && r.a > 0);
 			if (!valid.length) return;
+			// saved from now on: emptying one of its boxes must not drop it from the table
+			valid.forEach((r) => delete r.fresh);
 			this.$emit("change", valid.map((r) => `${r.a}:${r.s}`).join(", "));
 		},
 		// an empty draft row; it is saved once both boxes hold a value
@@ -201,6 +212,7 @@ export default defineComponent({
 			this.rows.push({
 				a: undefined as unknown as number,
 				s: undefined as unknown as number,
+				fresh: true,
 			});
 			const n = this.rows.length - 1;
 			this.$nextTick(() => document.getElementById(`lm-${this.field}-${n}-a`)?.focus());

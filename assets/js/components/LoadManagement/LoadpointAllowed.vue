@@ -15,7 +15,6 @@
 			:until="lp.superchargeUntil"
 			:note="allowedWhy"
 			:reserve="lineUsed"
-			stacked
 			@open="$emit('open-supercharge', $event)"
 		/>
 	</div>

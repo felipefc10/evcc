@@ -1696,11 +1696,8 @@
       "disabled": "A gestão de carga está desligada",
       "standby": "A gestão de carga começa com o primeiro carregamento",
       "pausedDrawing": "Em pausa, mas ainda a consumir {amps} A, a pedir de novo para parar",
-      "comingUp": "A subir para a sua parte",
       "measured": "{amps} A medidos",
-      "sensorSays": "(o sensor indica {amps})",
       "done": "termina por volta das {time} (em {duration})",
-      "nextChange": "próxima alteração em {s} s",
       "bursting": "Em burst acima da linha",
       "modeOff": "Modo desligado",
       "atLimit": "Atingiu o limite de {soc} %",
@@ -1742,6 +1739,7 @@
       "saved": "Guardado",
       "clamped": "Limitado a {value}",
       "normalised": "Guardado como {value}",
+      "adjusted": "Alterado para {value} para condizer com as outras definições",
       "loadpoints": "Pontos de carga",
       "loadpointsHelp": "Como cada carregador é medido. Corrente e modo definem-se no próprio ponto de carga, a ordem de carregamento no",
       "fast": "Carregador rápido",
@@ -1776,7 +1774,7 @@
       "fields": {
         "failsafeA": {
           "label": "Limite quando desligado",
-          "help": "Corrente máxima de cada ponto de carregamento enquanto a gestão de carga está desligada. 0 significa sem limite. Com a deteção de carros é também a corrente própria do carro enquanto está desligado da tomada, para começar suavemente no carregador simples (pelo menos o mínimo desse carregador)."
+          "help": "Corrente máxima de cada ponto de carregamento enquanto a gestão de carga está desligada. Mantém a casa segura se a desligar. 0 significa sem limite. Com a deteção de carros é também a corrente própria do carro enquanto está desligado da tomada, para começar suavemente no carregador simples (pelo menos o mínimo desse carregador)."
         },
         "contractKva": {
           "label": "Potência contratada",
@@ -1788,7 +1786,7 @@
         },
         "q": {
           "label": "Tolerância a sobrecarga",
-          "help": "Quanto tempo o contador tolera sobrecarga acima da linha. Mais alto tolera mais tempo."
+          "help": "A constante de tempo de disparo do contador: 10 % da potência contratada acima da linha dispara após 10 × estes segundos (50 dá 500 s). Mais alto tolera mais tempo."
         },
         "burstKva": {
           "label": "Alvo do pico",
@@ -1852,11 +1850,11 @@
         },
         "baseAbortCloseness": {
           "label": "Carros ao mínimo aos",
-          "help": "Orçamento do disjuntor usado, durante a gestão."
+          "help": "Parte do orçamento do disjuntor usada fora dos bursts a partir da qual todos os carros descem ao seu mínimo."
         },
         "baseStopCloseness": {
           "label": "Parar todos os carros aos",
-          "help": "Orçamento do disjuntor usado, durante a gestão."
+          "help": "Parte do orçamento do disjuntor usada fora dos bursts a partir da qual todos os carros param."
         },
         "baseTiAbortS": {
           "label": "Tempo acima da linha até ao mínimo",
@@ -1884,7 +1882,7 @@
         },
         "blindHoldA": {
           "label": "Corrente do carro que continua",
-          "help": "Só quando um carro continua a carregar com o contador calado."
+          "help": "Usada só quando \"Quando o contador não responde\" está em manter corrente fixa."
         },
         "leaseS": {
           "label": "Prazo do carregador",
@@ -1900,7 +1898,7 @@
       "feedAge": "Último valor há {s} s",
       "feedNone": "Ainda nenhum valor recebido",
       "line": "Linha de não-disparo",
-      "lineHelp": "Potência contratada vezes o fator. A gestão fica abaixo; os bursts passam por cima brevemente.",
+      "lineHelp": "Potência contratada vezes o fator de não-disparo. A gestão fica abaixo; os bursts passam por cima brevemente.",
       "lineConfirm": "Isto põe a linha de não-disparo em {kva} kVA (agora {now} kVA). Aplique só se o seu contrato mudou.",
       "lineApply": "Aplicar {kva} kVA",
       "lineUndo": "Manter {kva} kVA",

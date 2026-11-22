@@ -2,7 +2,6 @@ package supercharge
 
 import (
 	"fmt"
-	"math"
 	"strings"
 )
 
@@ -14,7 +13,8 @@ import (
 // says the done value. Any other value means the car asks for power again.
 // Finished, backup while no state has arrived: the car was offered current and drew nothing (the
 // controller's stand-down) at the lower of evcc's limit and its own.
-// Either way it is no longer finished once it draws, is unplugged, or sits on another charger.
+// Either way it is no longer finished once it draws after it was seen idle, is unplugged, or sits on
+// another charger.
 //
 // A finished loadpoint wants no share and is held at the rest current, not stopped: a car that asks
 // again can start by itself, and the most it adds before the loop reacts is the rest current.
@@ -55,7 +55,7 @@ func (m *Manager) elsewhereLocked(name string) bool {
 
 // restA is what a finished loadpoint is held at, per phase
 func (m *Manager) restA(st LpState) int {
-	return int(math.Max(m.cfg.FailsafeA, st.MinA))
+	return int(m.restCurrentLocked(st.MinA))
 }
 
 // setFinishedLocked finishes the loadpoint. limit is the limit it finished at, 0 when its state said so.
@@ -63,8 +63,10 @@ func (m *Manager) setFinishedLocked(l *managedLp, st LpState, why string, limit 
 	l.finished, l.finishedAt, l.idleSeen = why, limit, false
 	l.rest = m.restA(st)
 	if m.running && st.Enabled {
+		// replaces a pending controller command with the loadpoint's own cycle, which caps it
+		// (clampLocked): a command applied directly could be a stop
 		l.commanded = true
-		l.setWant(l.rest, true)
+		l.setWant(-1, true)
 	}
 	m.log.INFO.Printf("%s: %s finished (%s), capped at %d A, its share goes to the other chargers",
 		st.Title, orCar(st.Vehicle), why, l.rest)

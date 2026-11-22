@@ -40,7 +40,6 @@ func (lp *Loadpoint) SuperchargeState() supercharge.LpState {
 	prio := lp.EffectivePriority()
 	limitSoc := lp.EffectiveLimitSoc()
 	soc := lp.GetSoc()
-	charged := lp.GetChargedEnergy()
 
 	var vehicle string
 	if v := lp.GetVehicle(); v != nil {
@@ -88,7 +87,6 @@ func (lp *Loadpoint) SuperchargeState() supercharge.LpState {
 		LimitSoc:         limitSoc,
 		CarLimitSoc:      int(lp.scCarLimit.Load()),
 		RemainingWh:      lp.chargeRemainingEnergy * 1e3,
-		ChargedWh:        charged,
 		VehicleAPI:       fmt.Sprintf("%T", lp.charger) == "*charger.VehicleApi", // without importing the charger package
 	}
 	if lp.chargeCurrents != nil {
