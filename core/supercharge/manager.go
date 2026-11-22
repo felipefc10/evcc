@@ -407,29 +407,29 @@ func (m *Manager) clampLocked(name string, current, minA float64, enabled bool, 
 		return math.Min(current, math.Max(offered, minA))
 	}
 
+	if m.armed && !m.answeringLocked() {
+		// the loop is not (yet) answering: never more than the minimum
+		return math.Min(hold(), math.Max(minA, 0))
+	}
+	i := m.lpIndex(name)
+	if i >= 0 && m.lps[i].finished != "" {
+		// no command wakes a finished car: a stopped one is not started again, and a running one
+		// is not stopped either when evcc's mode stops wanting current (the end of a cheap window).
+		// Also in standby: by 08:00 the other car is usually done and the loop long disarmed.
+		// It draws nothing, and once it charges by itself it is no longer finished.
+		if !enabled {
+			return 0
+		}
+		return math.Max(float64(m.lps[i].rest), minA) // below the minimum would be a stop
+	}
 	if !m.armed {
-		if current > 0 && !m.finishedLocked(name) {
+		if current > 0 {
 			m.requestArm("a loadpoint wants to charge")
 		}
 		return hold()
 	}
-	if !m.answeringLocked() {
-		// the loop is not (yet) answering: never more than the minimum
-		return math.Min(hold(), math.Max(minA, 0))
-	}
-	if i := m.lpIndex(name); i >= 0 {
-		switch l := m.lps[i]; {
-		case l.finished != "":
-			// no command wakes a finished car: a stopped one is not started again, and a running one
-			// is not stopped either when evcc's mode stops wanting current (the end of a cheap window).
-			// It draws nothing, and once it charges by itself it is no longer finished.
-			if !enabled {
-				return 0
-			}
-			return math.Max(float64(l.rest), minA) // below the minimum would be a stop
-		case l.commanded:
-			return math.Min(current, float64(m.ctl.SetpointOf(name)))
-		}
+	if i >= 0 && m.lps[i].commanded {
+		return math.Min(current, float64(m.ctl.SetpointOf(name)))
 	}
 	return hold()
 }
