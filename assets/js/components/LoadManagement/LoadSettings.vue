@@ -204,11 +204,7 @@
 									class="form-check-input"
 									type="checkbox"
 									role="switch"
-									@change="
-										saveLp(lp.name, {
-											fast: ($event.target as HTMLInputElement).checked,
-										})
-									"
+									@change="saveLpFrom(lp.name, 'fast', $event)"
 								/>
 								<label
 									class="form-check-label fw-bold"
@@ -230,23 +226,13 @@
 										class="form-control font-monospace"
 										type="text"
 										:value="lpConfig(lp.name).measureTopic"
-										@change="
-											saveLp(lp.name, {
-												measureTopic: ($event.target as HTMLInputElement)
-													.value,
-											})
-										"
+										@change="saveLpFrom(lp.name, 'measureTopic', $event)"
 									/>
 									<select
 										class="form-select unit-select"
 										:aria-label="$t('loadManagement.settings.measureUnit')"
 										:value="lpConfig(lp.name).measureUnit"
-										@change="
-											saveLp(lp.name, {
-												measureUnit: ($event.target as HTMLSelectElement)
-													.value as 'A' | 'W',
-											})
-										"
+										@change="saveLpFrom(lp.name, 'measureUnit', $event)"
 									>
 										<option value="A">A</option>
 										<option value="W">W</option>
@@ -273,11 +259,7 @@
 									class="form-control font-monospace"
 									type="text"
 									:value="lpConfig(lp.name).maxTopic"
-									@change="
-										saveLp(lp.name, {
-											maxTopic: ($event.target as HTMLInputElement).value,
-										})
-									"
+									@change="saveLpFrom(lp.name, 'maxTopic', $event)"
 								/>
 								<div class="form-text">
 									{{ $t("loadManagement.settings.maxTopicShort") }}
@@ -293,11 +275,7 @@
 									class="form-control font-monospace"
 									type="text"
 									:value="lpConfig(lp.name).tempTopic"
-									@change="
-										saveLp(lp.name, {
-											tempTopic: ($event.target as HTMLInputElement).value,
-										})
-									"
+									@change="saveLpFrom(lp.name, 'tempTopic', $event)"
 								/>
 								<div class="form-text">
 									{{ $t("loadManagement.settings.tempTopicShort") }}
@@ -313,11 +291,7 @@
 									class="form-control font-monospace"
 									type="text"
 									:value="lpConfig(lp.name).leaseTopic"
-									@change="
-										saveLp(lp.name, {
-											leaseTopic: ($event.target as HTMLInputElement).value,
-										})
-									"
+									@change="saveLpFrom(lp.name, 'leaseTopic', $event)"
 								/>
 								<div class="form-text">
 									{{ $t("loadManagement.settings.leaseTopicShort") }}
@@ -333,11 +307,7 @@
 									class="form-control font-monospace"
 									type="text"
 									:value="lpConfig(lp.name).stateTopic"
-									@change="
-										saveLp(lp.name, {
-											stateTopic: ($event.target as HTMLInputElement).value,
-										})
-									"
+									@change="saveLpFrom(lp.name, 'stateTopic', $event)"
 								/>
 								<div class="form-text">
 									{{ $t("loadManagement.settings.stateTopicShort") }}
@@ -352,11 +322,7 @@
 									class="form-control font-monospace"
 									type="text"
 									:value="lpConfig(lp.name).doneValue"
-									@change="
-										saveLp(lp.name, {
-											doneValue: ($event.target as HTMLInputElement).value,
-										})
-									"
+									@change="saveLpFrom(lp.name, 'doneValue', $event)"
 								/>
 								<div class="form-text">
 									{{ $t("loadManagement.settings.doneValueShort") }}
@@ -376,7 +342,7 @@
 								:id="`lm-car-${lp.index}`"
 								class="form-select car-select"
 								:value="dumbCar(lp.name)"
-								@change="saveDumbCar(lp.name, ($event.target as HTMLSelectElement).value)"
+								@change="saveDumbCar(lp.name, $event)"
 							>
 								<option value="">{{ $t("loadManagement.cars.none") }}</option>
 								<option v-for="v in vehicleOptions" :key="v.name" :value="v.name">
@@ -457,12 +423,7 @@
 										:id="`lm-${f.key}`"
 										class="form-select"
 										:value="settingValue(f.key)"
-										@change="
-											saveSetting(
-												f.key,
-												($event.target as HTMLSelectElement).value
-											)
-										"
+										@change="saveSettingFrom(f.key, $event)"
 									>
 										<option v-for="o in f.options" :key="o" :value="o">
 											{{
@@ -535,6 +496,13 @@ const Feedback = defineComponent({
 				: null;
 	},
 });
+
+// a control the server refused shows the stored value again; Vue would not repaint it,
+// as the bound value never changed
+function restore(el: HTMLInputElement | HTMLSelectElement, v: unknown) {
+	if (el instanceof HTMLInputElement && el.type === "checkbox") el.checked = !!v;
+	else el.value = v == null ? "" : String(v);
+}
 
 // Every setting is applied the moment it is changed: the control loop reads it on its next second.
 export default defineComponent({
@@ -893,6 +861,9 @@ export default defineComponent({
 		},
 		askLine(key: string, value: number) {
 			const k = key as "contractKva" | "k";
+			// the other line box would keep showing a value that was never stored
+			const prev = this.pendingLine;
+			if (prev && prev.key !== k) this.resetRow(prev.key);
 			const contract = k === "contractKva" ? value : this.config.contractKva;
 			const factor = k === "k" ? value : this.config.k;
 			this.pendingLine = { key: k, value, line: contract * factor };
@@ -907,9 +878,12 @@ export default defineComponent({
 			const p = this.pendingLine;
 			this.pendingLine = null;
 			if (!p) return;
-			const row = this.$refs[`row-${p.key}`] as { reset: () => void }[] | undefined;
-			row?.[0]?.reset();
+			this.resetRow(p.key);
 			this.$nextTick(() => document.getElementById(`lm-${p.key}`)?.focus());
+		},
+		resetRow(key: string) {
+			const row = this.$refs[`row-${key}`] as { reset: () => void }[] | undefined;
+			row?.[0]?.reset();
 		},
 		feedNote(lp: LoadLoadpoint): string {
 			if (!this.lpConfig(lp.name).measureTopic) return "";
@@ -936,17 +910,20 @@ export default defineComponent({
 			const c = this.carOf(name);
 			return !c || c.error || !c.canProve ? "warn-text" : "text-primary";
 		},
-		saveDumbCar(name: string, vehicle: string) {
-			this.save({ dumbCars: { [name]: vehicle } }, `car-${name}`);
+		async saveDumbCar(name: string, e: Event) {
+			const el = e.target as HTMLSelectElement;
+			const ok = await this.save({ dumbCars: { [name]: el.value } }, `car-${name}`);
+			if (!ok) restore(el, this.dumbCar(name));
 		},
 		feedNoteClass(lp: LoadLoadpoint): string {
 			return lp.feedAgeS == null || lp.feedAgeS > 30 ? "warn-text" : "text-primary";
 		},
-		onEnabled(e: Event) {
+		async onEnabled(e: Event) {
 			const el = e.target as HTMLInputElement;
 			if (el.checked) {
 				this.pendingOff = false;
-				this.save({ enabled: true }, "enabled");
+				const ok = await this.save({ enabled: true }, "enabled");
+				if (!ok) restore(el, this.config.enabled);
 				return;
 			}
 			el.checked = true;
@@ -960,8 +937,10 @@ export default defineComponent({
 			this.pendingOff = false;
 			this.save({ enabled: false }, "enabled");
 		},
-		onMeterUri(e: Event) {
-			this.save({ meterUri: (e.target as HTMLInputElement).value }, "meterUri");
+		async onMeterUri(e: Event) {
+			const el = e.target as HTMLInputElement;
+			const ok = await this.save({ meterUri: el.value }, "meterUri");
+			if (!ok) restore(el, this.config.meterUri);
 		},
 		// each blind action uses only one of these two settings
 		unusedBlindField(key: string): boolean {
@@ -986,13 +965,28 @@ export default defineComponent({
 			);
 		},
 		saveSetting(key: string, value: string | number) {
-			this.save({ settings: { [key]: value } as Partial<LoadSettings> }, key, value);
+			return this.save({ settings: { [key]: value } as Partial<LoadSettings> }, key, value);
 		},
-		saveLp(name: string, patch: Partial<LoadLpConfig>) {
-			const next = { ...this.lpConfig(name), ...patch };
-			this.save({ loadpoints: { [name]: next } }, `lp-${name}`);
+		async saveSettingFrom(key: string, e: Event) {
+			const el = e.target as HTMLSelectElement;
+			const ok = await this.saveSetting(key, el.value);
+			if (!ok) restore(el, this.settingValue(key));
 		},
-		async save(patch: Record<string, unknown>, key: string, asked?: string | number) {
+		async saveLpFrom(name: string, field: keyof LoadLpConfig, e: Event) {
+			const el = e.target as HTMLInputElement | HTMLSelectElement;
+			const value = el.type === "checkbox" ? (el as HTMLInputElement).checked : el.value;
+			const next = { ...this.lpConfig(name), [field]: value };
+			const ok = await this.save({ loadpoints: { [name]: next } }, `lp-${name}`);
+			if (!ok) restore(el, this.lpConfig(name)[field]);
+		},
+		// true once the server took it; the feedback under the row says what happened either way
+		async save(
+			patch: Record<string, unknown>,
+			key: string,
+			asked?: string | number
+		): Promise<boolean> {
+			// the server keeps settings consistent with each other, so one change can move others
+			const before = { ...this.config.settings } as unknown as Record<string, unknown>;
 			try {
 				const res = await api.post("supercharging/config", patch);
 				const cfg = res.data as LoadConfig;
@@ -1007,10 +1001,8 @@ export default defineComponent({
 					typeof got === "number" &&
 					Math.abs(got - asked) > 1e-9
 				) {
-					const scale =
-						this.groups.flatMap((g) => g.fields).find((f) => f.key === key)?.scale || 1;
 					text = this.$t("loadManagement.settings.clamped", {
-						value: Number((got * scale).toFixed(2)),
+						value: this.fieldText(key, got),
 					});
 				} else if (
 					typeof asked === "string" &&
@@ -1022,9 +1014,27 @@ export default defineComponent({
 						: this.$t("loadManagement.settings.saved");
 				}
 				this.say(key, true, text);
+				for (const [k, v] of Object.entries(settings)) {
+					if (k === key || !(k in before) || typeof v === "object" || v === before[k]) {
+						continue;
+					}
+					this.say(
+						k,
+						true,
+						this.$t("loadManagement.settings.adjusted", { value: this.fieldText(k, v) })
+					);
+				}
+				return true;
 			} catch (e) {
 				this.say(key, false, errorText(e));
+				return false;
 			}
+		},
+		// a setting as its row shows it, e.g. a fraction as a percentage
+		fieldText(key: string, v: string | number): string | number {
+			if (typeof v !== "number") return v;
+			const scale = this.groups.flatMap((g) => g.fields).find((f) => f.key === key)?.scale || 1;
+			return Number((v * scale).toFixed(2));
 		},
 		say(key: string, ok: boolean, text: string) {
 			this.feedback = { ...this.feedback, [key]: { ok, text } };

@@ -3,9 +3,6 @@
 export type LoadPhase = "idle" | "base" | "burst";
 
 export interface LoadForecast {
-  avgKw: number;
-  deliveredKwh: number;
-  remainingKwh: number | null;
   etaS: number | null;
   etaAt: string | null;
 }
@@ -20,18 +17,10 @@ export interface LoadLoadpoint {
   connected: boolean;
   charging: boolean;
   wants: boolean;
-  demandA: number;
-  minA: number;
-  maxA: number;
   phases: number;
   setpointA: number;
-  allocatedA: number;
   paused: boolean;
-  ops: number;
-  waitS: number;
   measuredA: number;
-  measuredRawA: number;
-  measuredSrc: string;
   clamped: boolean;
   supercharge: boolean;
   superchargeUntil: string | null;
@@ -112,37 +101,26 @@ export interface LoadState {
   lastError: string;
 
   vaKva: number;
-  houseKva: number;
   budgetA: number;
   trimA: number;
-  tiS: number;
   closeness: number;
   peakCloseness: number;
-  peakClosenessPhase: string;
   peakClosenessBlind: boolean;
   setpointA: number;
   bursts: number;
-  burstCmds: number;
   contactorOps: number;
   writes: number;
   writesPerH: number;
   blind: number;
 
   thresholdKva: number;
-  thresholdA: number;
-  baseKva: number;
   burstKva: number;
   burstWindowS: number;
-  canBurst: boolean;
   burstArmed: boolean;
   burstStoodDown: string;
-  stillbornLimit: number;
   expectedKva: number;
   expectedGain: number;
   plannedCloseness: number;
-  plannedLeadS: number;
-  exitCloseness: number;
-  exitLeadS: number;
 
   tempC: number | null;
   tempBlock: boolean;
@@ -153,13 +131,10 @@ export interface LoadState {
   voltsAtGoal: number;
 
   avgKva: number;
-  kvah: number;
   gainVsLine: number;
-  elapsedH: number;
 
   meter: LoadMeter;
   floorKva: number;
-  idleHouseKva: number;
   claimKva: number;
   creditKva: number;
   disagreements: number;
@@ -223,24 +198,12 @@ export interface LoadConfig {
 }
 
 export interface BurstRecord {
-  startedAt: number;
-  targetKva: number;
-  targetA: number;
-  lastedS: number;
-  windowS: number;
   peakKva: number;
   peakCloseness: number;
   exit: string;
-  usedContactor: boolean;
   loadpoint: string;
   wallS: number;
-  settledKva: number;
-  settledVolts: number;
-  baseKva: number;
-  baseVolts: number;
-  peakVolts: number;
   entryOffsetA: number;
-  cmds: number;
   at?: string;
   loadpointTitle?: string;
 }

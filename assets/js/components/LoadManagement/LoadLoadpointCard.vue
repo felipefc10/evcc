@@ -87,7 +87,6 @@
 					:paused="paused"
 					:note="waitNote"
 					:reserve="lp.supercharge || lp.paused"
-					stacked
 					@open="$emit('open-supercharge', $event)"
 				/>
 				<span v-else class="small text-muted">{{
@@ -132,7 +131,7 @@
 					>
 					<button
 						type="button"
-						:disabled="priority >= 10"
+						:disabled="priority >= PRIORITY_TOP"
 						:aria-label="$t('loadManagement.order.raise', { name: lp.title })"
 						data-testid="load-priority-up"
 						@click="$emit('set-priority', priority + 1)"
@@ -164,7 +163,14 @@ import { defineComponent, type PropType } from "vue";
 import formatter from "@/mixins/formatter";
 import SuperchargePill from "./SuperchargePill.vue";
 import { loadpointReason, waitReason } from "./loadpointReason";
-import { carHere, carStatus, superchargeBursting, superchargePaused } from "./state";
+import {
+	carHere,
+	carStatus,
+	exitLabel,
+	PRIORITY_TOP,
+	superchargeBursting,
+	superchargePaused,
+} from "./state";
 import type { LoadLoadpoint, LoadState } from "@/types/supercharge";
 
 // One loadpoint in the charging order: where it stands, what it is allowed and why,
@@ -184,6 +190,9 @@ export default defineComponent({
 		lifted: Boolean,
 	},
 	emits: ["open-supercharge", "move", "grip", "set-priority", "charge-first"],
+	data() {
+		return { PRIORITY_TOP };
+	},
 	computed: {
 		warning(): boolean {
 			return (this.lp.paused && this.lp.measuredA > 0.5) || this.lp.stoodOffS > 0;
@@ -207,7 +216,9 @@ export default defineComponent({
 			const s = this.state;
 			if (!this.lp.supercharge || this.bursting || !s.running) return "";
 			if (s.burstStoodDown) {
-				return this.$t("loadManagement.reason.scStoodDown", { reason: s.burstStoodDown });
+				return this.$t("loadManagement.reason.scStoodDown", {
+					reason: exitLabel(s.burstStoodDown, (k) => this.$t(k)),
+				});
 			}
 			if (s.tempBlock) return this.$t("loadManagement.reason.scTooWarm");
 			return "";
@@ -240,7 +251,6 @@ export default defineComponent({
 						number: (n, d) => this.fmtNumber(n, d),
 						duration: (s) =>
 							s < 90 ? `${Math.round(s)} s` : this.fmtDurationLong(s, "short"),
-						time: (iso) => this.fmtAbsoluteDate(new Date(iso)),
 					})
 				);
 			}
@@ -414,7 +424,7 @@ export default defineComponent({
 	overflow: hidden;
 	flex-shrink: 0;
 }
-.foot-actions :deep(.sc-wrap--stacked) {
+.foot-actions :deep(.sc-wrap) {
 	align-items: flex-start;
 }
 .foot-actions {

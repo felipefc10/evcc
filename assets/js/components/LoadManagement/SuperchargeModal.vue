@@ -211,8 +211,8 @@ import type { LoadLoadpoint, LoadState, SuperchargeRequest } from "@/types/super
 import api from "@/api";
 import formatter from "@/mixins/formatter";
 import GenericModal from "../Helper/GenericModal.vue";
-import { dayOffset, fmtDayShort } from "./format";
-import { carAhead, errorText } from "./state";
+import { dayOffset, fmtDay } from "./format";
+import { carAhead, chargeFirstWrites, errorText } from "./state";
 
 const DAYS = 8;
 const MORNING = 8;
@@ -331,14 +331,16 @@ export default defineComponent({
 			return (this.loadState?.loadpoints || []).find((lp) => lp.index === this.index);
 		},
 		// a car higher in the order that is charging now, so this one may wait
+		aheadLp(): LoadLoadpoint | undefined {
+			if (!this.me || !this.loadState) return undefined;
+			return carAhead(this.me, this.loadState);
+		},
 		ahead(): string {
-			if (!this.me || !this.loadState) return "";
-			return carAhead(this.me, this.loadState)?.title || "";
+			return this.aheadLp?.title || "";
 		},
 		// Charge first stands the car ahead down, a running supercharge included: say so first
 		aheadSupercharging(): boolean {
-			const lps = this.loadState?.loadpoints || [];
-			return !!lps.find((o) => o.title === this.ahead && o.supercharge);
+			return !!this.aheadLp?.supercharge;
 		},
 		aheadText(): string {
 			const key = this.aheadSupercharging ? "aheadSupercharge" : "ahead";
@@ -428,18 +430,9 @@ export default defineComponent({
 			);
 		},
 		dayLabel(i: number, lower = false): string {
-			if (i === 0)
-				return this.$t(`loadManagement.supercharge.${lower ? "todayLower" : "today"}`);
-			if (i === 1) {
-				return this.$t(
-					`loadManagement.supercharge.${lower ? "tomorrowLower" : "tomorrow"}`
-				);
-			}
 			const n = this.now;
-			return fmtDayShort(
-				new Date(n.getFullYear(), n.getMonth(), n.getDate() + i),
-				this.$i18n.locale
-			);
+			const d = new Date(n.getFullYear(), n.getMonth(), n.getDate() + i);
+			return fmtDay(d, n, (k) => this.$t(k), this.$i18n.locale, lower);
 		},
 		open({ index, title, active, until }: SuperchargeRequest) {
 			this.index = index;
@@ -529,12 +522,11 @@ export default defineComponent({
 			this.saving = true;
 			this.error = "";
 			try {
-				for (const o of this.loadState?.loadpoints || []) {
-					if (o.index !== me.index && o.priority >= 10) {
-						await api.post(`loadpoints/${o.index + 1}/priority/9`);
-					}
+				// the others step down first, so two cars never share the top meanwhile
+				const [mine, ...below] = chargeFirstWrites(me, this.loadState?.loadpoints || []);
+				for (const c of [...below, mine!]) {
+					await api.post(`loadpoints/${c.lp.index + 1}/priority/${c.p}`);
 				}
-				await api.post(`loadpoints/${me.index + 1}/priority/10`);
 				this.aheadH = (this.$refs["ahead"] as HTMLElement | undefined)?.offsetHeight || 0;
 				this.pausedOther = this.aheadSupercharging ? this.ahead : "";
 				this.movedFirst = true;

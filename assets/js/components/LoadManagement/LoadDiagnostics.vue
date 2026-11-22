@@ -234,11 +234,20 @@ export default defineComponent({
 	},
 	emits: ["open-settings"],
 	data() {
-		return { running: false, error: "", result: null as LoadCheck[] | null, ranNow: false };
+		return {
+			running: false,
+			error: "",
+			result: null as LoadCheck[] | null,
+			// the published checkedAt when the run started: until it moves, the run is newer
+			resultAfter: null as string | null,
+			ranNow: false,
+		};
 	},
 	computed: {
-		// the answer to a run shows at once; the websocket confirms it a moment later
+		// the answer to a run shows at once; the websocket confirms it a moment later, and its
+		// older checks must not hide the run meanwhile
 		checks(): LoadCheck[] {
+			if (this.result && this.state.checkedAt === this.resultAfter) return this.result;
 			return this.state.checks || this.result || [];
 		},
 		cars(): LoadCar[] {
@@ -434,8 +443,10 @@ export default defineComponent({
 			this.running = true;
 			try {
 				this.error = "";
+				const after = this.state.checkedAt;
 				const res = await api.post("supercharging/selftest");
 				this.result = (res.data as LoadCheck[]) || null;
+				this.resultAfter = after;
 				this.ranNow = true;
 				setTimeout(() => (this.ranNow = false), 60000);
 			} catch (e) {

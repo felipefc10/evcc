@@ -9,6 +9,7 @@ import (
 	"github.com/evcc-io/evcc/api"
 	"github.com/evcc-io/evcc/core/circuit"
 	"github.com/evcc-io/evcc/core/coordinator"
+	"github.com/evcc-io/evcc/core/loadpoint"
 	"github.com/evcc-io/evcc/core/supercharge"
 	settingsdb "github.com/evcc-io/evcc/db/settings"
 	"github.com/evcc-io/evcc/plugin/mqtt"
@@ -68,13 +69,19 @@ func (site *Site) prepareSupercharge() {
 		if lp == nil {
 			continue
 		}
-		name := lp.GetTitle()
-		if id < len(lpDevices) {
-			name = lpDevices[id].Config().Name
-		}
+		name := lpConfigName(id, lp, lpDevices)
 		site.supercharge.AddLoadpoint(id, name, lp)
 		lp.superchargeRegister(site.supercharge, name)
 	}
+}
+
+// lpConfigName is the loadpoint's config name, the key load management settings use; its title
+// when it has no config device
+func lpConfigName(id int, lp *Loadpoint, lpDevices []config.Device[loadpoint.API]) string {
+	if id < len(lpDevices) {
+		return lpDevices[id].Config().Name
+	}
+	return lp.GetTitle()
 }
 
 // Supercharge returns the whole-house load manager
@@ -162,10 +169,7 @@ func (site *Site) runCarDetection(ctx context.Context, excluded *atomic.Pointer[
 			if lp == nil {
 				continue
 			}
-			name := lp.GetTitle()
-			if id < len(lpDevices) {
-				name = lpDevices[id].Config().Name
-			}
+			name := lpConfigName(id, lp, lpDevices)
 			st := lp.SuperchargeState()
 			l := supercharge.LocLp{
 				Name: name, Title: st.Title, Connected: st.Connected, Enabled: st.Enabled,

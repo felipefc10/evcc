@@ -172,12 +172,14 @@ import api from "@/api";
 import formatter from "@/mixins/formatter";
 import Card from "../Helper/Card.vue";
 import { fmtDayShort } from "./format";
+import { exitKey, exitLabel } from "./state";
 import type { BurstRecord } from "@/types/supercharge";
 
 const PAGE = 25;
 // the server keeps this many bursts, see burstLogKeep
 const KEPT = 200;
-const EXITS = ["deadline", "bump margin", "closeness", "meter blind", "no draw", "icp alarm"];
+// when a burst was recorded, 0 when unknown; the log is oldest first
+const atMs = (r?: BurstRecord): number => (r?.at ? new Date(r.at).getTime() || 0 : 0);
 
 export default defineComponent({
 	name: "LoadBursts",
@@ -233,9 +235,9 @@ export default defineComponent({
 		},
 		// every way a burst in the list ended, explained where touch can read it too
 		endings() {
-			const seen = [...new Set(this.rows.map((r) => this.exitKey(r.exit)))];
+			const seen = [...new Set(this.rows.map((r) => exitKey(r.exit)))];
 			return seen
-				.filter((k) => k !== "other")
+				.filter((k) => k)
 				.map((k) => ({
 					key: k,
 					label: this.$t(`loadManagement.bursts.exits.${k}.label`),
@@ -251,8 +253,11 @@ export default defineComponent({
 				total: this.rows.length,
 			});
 		},
+		newestMs(): number {
+			return atMs(this.records[this.records.length - 1]);
+		},
 		newCount(): number {
-			return Math.max(0, this.incoming.length - this.records.length);
+			return this.incoming.filter((r) => atMs(r) > this.newestMs).length;
 		},
 	},
 	watch: {
@@ -268,7 +273,8 @@ export default defineComponent({
 			try {
 				const res = await api.get("supercharging/bursts");
 				const next = (res.data as BurstRecord[]) || [];
-				if (this.records.length && next.length > this.records.length) {
+				// by time, not by length: once the log is full a new burst pushes the oldest out
+				if (this.records.length && atMs(next[next.length - 1]) > this.newestMs) {
 					this.incoming = next;
 				} else {
 					this.records = next;
@@ -303,16 +309,12 @@ export default defineComponent({
 				window.scrollBy({ top: after - before });
 			});
 		},
-		exitKey(exit: string): string {
-			return EXITS.includes(exit) ? exit.replace(/ /g, "_") : "other";
-		},
 		exitLabel(exit: string): string {
-			const k = this.exitKey(exit);
-			return k === "other" ? exit : this.$t(`loadManagement.bursts.exits.${k}.label`);
+			return exitLabel(exit, (k) => this.$t(k));
 		},
 		exitHelp(exit: string): string {
-			const k = this.exitKey(exit);
-			return k === "other" ? "" : this.$t(`loadManagement.bursts.exits.${k}.help`);
+			const k = exitKey(exit);
+			return k ? this.$t(`loadManagement.bursts.exits.${k}.help`) : "";
 		},
 		dayOf(r: BurstRecord): string {
 			if (!r.at) return "";
