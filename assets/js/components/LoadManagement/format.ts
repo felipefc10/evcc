@@ -11,3 +11,11 @@ export function dayOffset(d: Date, now: Date): number {
   const that = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
   return Math.round((that - today) / 86400000);
 }
+
+// "today", "tomorrow", then "Mon 28 Sep"; `lower` for the middle of a sentence
+export function fmtDay(d: Date, now: Date, t: (key: string) => string, locale: string, lower = false): string {
+  const days = dayOffset(d, now);
+  if (days === 0) return t(`loadManagement.supercharge.${lower ? "todayLower" : "today"}`);
+  if (days === 1) return t(`loadManagement.supercharge.${lower ? "tomorrowLower" : "tomorrow"}`);
+  return fmtDayShort(d, locale);
+}

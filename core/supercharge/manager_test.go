@@ -78,3 +78,34 @@ func TestClampUnarmedHoldsWhatItHas(t *testing.T) {
 		t.Fatalf("unarmed keeps what it has: got %v, want 10", got)
 	}
 }
+
+func TestConfigNullIsRefused(t *testing.T) {
+	// a null decodes as zero and would be clamped to a limit: refused, nothing changes
+	m := newTestManager(t)
+	before := m.Config()
+	for _, patch := range []string{`{"settings": null}`, `{"settings": {"q": null}}`, `{"loadpoints": null}`} {
+		if _, err := m.UpdateConfig([]byte(patch)); err == nil {
+			t.Errorf("%s: accepted", patch)
+		}
+	}
+	after, _ := json.Marshal(m.Config())
+	if want, _ := json.Marshal(before); string(after) != string(want) {
+		t.Errorf("config changed:\n%s\n%s", want, after)
+	}
+}
+
+func TestImportKeepsTheLocalSupercharge(t *testing.T) {
+	// ticks in a file name another installation's loadpoints: importing must not arm a burst here
+	m := newTestManager(t)
+	exp, err := m.Export()
+	if err != nil {
+		t.Fatal(err)
+	}
+	exp.Config.Settings.Supercharge = map[string]int64{"db:9": 0}
+	if err := m.Import(exp); err != nil {
+		t.Fatal(err)
+	}
+	if n := len(m.Config().Settings.Supercharge); n != 0 {
+		t.Errorf("%d supercharge ticks imported", n)
+	}
+}

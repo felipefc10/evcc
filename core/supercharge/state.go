@@ -328,12 +328,26 @@ func (m *Manager) selftestAsync(delay time.Duration) {
 
 // Selftest checks every external dependency and publishes the result
 func (m *Manager) Selftest(ctx context.Context) []Check {
+	// the endpoint needs no login: repeated runs must not become a second poller of the meter
+	// (a keep-alive connection rebooted the Shelly once) or of the chargers
+	m.selftestMu.Lock()
+	defer m.selftestMu.Unlock()
 	m.mu.Lock()
+	if time.Since(m.selftestAt) < selftestEveryS*time.Second && m.checks != nil {
+		defer m.mu.Unlock()
+		return slices.Clone(m.checks)
+	}
 	cfg := m.configLocked()
 	lps := m.lps
 	meter := m.meter
 	unsupported := m.unsupported
+	running, last := m.running, m.lastReading
 	m.mu.Unlock()
+	defer func() {
+		m.mu.Lock()
+		m.selftestAt = time.Now()
+		m.mu.Unlock()
+	}()
 
 	var checks []Check
 	add := func(name string, ok bool, format string, args ...any) {
@@ -345,9 +359,12 @@ func (m *Manager) Selftest(ctx context.Context) []Check {
 
 	add("Load management", cfg.Enabled, "%s", map[bool]string{true: "switched on", false: "switched off: nothing holds the house under the never-trip line"}[cfg.Enabled])
 
-	rctx, cancel := context.WithTimeout(ctx, 3*time.Second)
-	rd := meter.Read(rctx)
-	cancel()
+	rd := last // the loop reads the meter every second while it runs
+	if !running || !last.OK {
+		rctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+		rd = meter.Read(rctx)
+		cancel()
+	}
 	source := "evcc grid meter"
 	if cfg.MeterURI != "" {
 		source = "Shelly EM"

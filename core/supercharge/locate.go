@@ -452,7 +452,7 @@ func pairError(home LocLp, vName string, lps []LocLp) (string, string) {
 func (m *Manager) RestAmps(minA float64) float64 {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	return math.Max(m.cfg.FailsafeA, minA)
+	return m.restCurrentLocked(minA)
 }
 
 // DumbCars returns the configured dumb charger loadpoints and their cars

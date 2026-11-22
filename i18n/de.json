@@ -1695,11 +1695,8 @@
       "disabled": "Lastmanagement ist aus",
       "standby": "Lastmanagement startet mit dem ersten Ladevorgang",
       "pausedDrawing": "Pausiert, zieht aber noch {amps} A, erneute Stopp-Aufforderung",
-      "comingUp": "Steigt auf seinen Anteil",
       "measured": "{amps} A gemessen",
-      "sensorSays": "(Sensor meldet {amps})",
       "done": "fertig gegen {time} (in {duration})",
-      "nextChange": "nächste Änderung in {s} s",
       "bursting": "Burst über der Grenze",
       "modeOff": "Modus ist Aus",
       "atLimit": "Hat sein Limit von {soc} % erreicht",
@@ -1741,6 +1738,7 @@
       "saved": "Gespeichert",
       "clamped": "Begrenzt auf {value}",
       "normalised": "Gespeichert als {value}",
+      "adjusted": "Auf {value} geändert, passend zu den anderen Einstellungen",
       "loadpoints": "Ladepunkte",
       "loadpointsHelp": "Wie jedes Ladegerät gemessen wird. Strom und Modus stellt der Ladepunkt selbst ein, die Ladereihenfolge der",
       "fast": "Schneller Lader",
@@ -1775,7 +1773,7 @@
       "fields": {
         "failsafeA": {
           "label": "Grenze wenn aus",
-          "help": "Maximaler Strom jedes Ladepunkts, solange das Lastmanagement ausgeschaltet ist. 0 bedeutet keine Grenze. Mit Fahrzeugerkennung ist es auch die eigene Stromeinstellung eines Fahrzeugs, solange es nicht eingesteckt ist, damit es am einfachen Lader sanft startet (mindestens dessen Minimum)."
+          "help": "Maximaler Strom jedes Ladepunkts, solange das Lastmanagement ausgeschaltet ist. Hält das Haus sicher, wenn du es ausschaltest. 0 bedeutet keine Grenze. Mit Fahrzeugerkennung ist es auch die eigene Stromeinstellung eines Fahrzeugs, solange es nicht eingesteckt ist, damit es am einfachen Lader sanft startet (mindestens dessen Minimum)."
         },
         "contractKva": {
           "label": "Vertragsleistung",
@@ -1787,7 +1785,7 @@
         },
         "q": {
           "label": "Überlasttoleranz",
-          "help": "Wie lange der Zähler Überlast über der Grenze toleriert. Höher toleriert länger."
+          "help": "Die Auslösezeitkonstante des Zählers: 10 % der Vertragsleistung über der Grenze lösen nach 10 × so vielen Sekunden aus (50 ergibt 500 s). Höher toleriert länger."
         },
         "burstKva": {
           "label": "Boost-Ziel",
@@ -1835,7 +1833,7 @@
         },
         "raiseTable": {
           "label": "Takt beim Erhöhen",
-          "help": "Wie lange eine Erhöhung um mindestens so viele Ampere wartet."
+          "help": "Wie lange eine Erhöhung um mindestens so viele Ampere wartet, bevor sie gesendet wird."
         },
         "reduceTable": {
           "label": "Takt beim Senken",
@@ -1851,11 +1849,11 @@
         },
         "baseAbortCloseness": {
           "label": "Autos auf Minimum bei",
-          "help": "Genutztes Sicherungsbudget während der Regelung."
+          "help": "Anteil des Sicherungsbudgets, der außerhalb von Bursts genutzt ist, bei dem jedes Auto auf sein Minimum geht."
         },
         "baseStopCloseness": {
           "label": "Alle Autos stoppen bei",
-          "help": "Genutztes Sicherungsbudget während der Regelung."
+          "help": "Anteil des Sicherungsbudgets, der außerhalb von Bursts genutzt ist, bei dem jedes Auto stoppt."
         },
         "baseTiAbortS": {
           "label": "Zeit über der Grenze bis Minimum",
@@ -1883,7 +1881,7 @@
         },
         "blindHoldA": {
           "label": "Strom für das weiterladende Auto",
-          "help": "Nur wenn ein Auto weiterlädt, während der Zähler schweigt."
+          "help": "Nur genutzt, wenn \"Wenn der Zähler schweigt\" auf festen Strom halten steht."
         },
         "leaseS": {
           "label": "Lader-Frist",
@@ -1899,7 +1897,7 @@
       "feedAge": "Letzter Wert vor {s} s",
       "feedNone": "Noch kein Wert empfangen",
       "line": "Auslösegrenze",
-      "lineHelp": "Vertragsleistung mal Faktor. Die Regelung bleibt darunter, Bursts gehen kurz darüber.",
+      "lineHelp": "Vertragsleistung mal Faktor der Auslösegrenze. Die Regelung bleibt darunter, Bursts gehen kurz darüber.",
       "lineConfirm": "Damit liegt die Auslösegrenze bei {kva} kVA (jetzt {now} kVA). Nur übernehmen, wenn sich dein Vertrag geändert hat.",
       "lineApply": "{kva} kVA übernehmen",
       "lineUndo": "{kva} kVA behalten",

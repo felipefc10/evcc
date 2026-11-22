@@ -25,6 +25,7 @@ const (
 	armPollS       = 3.0              // standby check period
 	stillbornS     = 5.0              // a burst shorter than this died on entry
 	heartbeatS     = 25.0             // a loop silent this long is treated as dead by the loadpoints
+	selftestEveryS = 10.0             // a self-test asked again sooner returns the last result
 	measureStaleS  = 300.0            // an on-change current feed is held this long
 	tempFreshS     = 120.0            // a temperature older than this is unknown
 	forecastWinS   = 600.0            // window of the delivered-power average
@@ -59,7 +60,6 @@ type LpState struct {
 	LimitSoc         int
 	CarLimitSoc      int // the car's own limit, 0 when it reports none
 	RemainingWh      float64
-	ChargedWh        float64
 	VehicleAPI       bool // a dumb charger driven through the car's api
 }
 
@@ -256,6 +256,8 @@ type Manager struct {
 	warnedClaim  bool
 	lastSave     time.Time
 	checks       []Check
+	selftestAt   time.Time  // when the last self-test finished
+	selftestMu   sync.Mutex // one self-test at a time
 	lastConfig   string
 	checkedAt    time.Time
 
@@ -388,10 +390,18 @@ func (m *Manager) Clamp(name string, current, minA float64, enabled bool, offere
 	return res
 }
 
+// restCurrentLocked is the fail-safe current, at least the minimum: below it a charger would stop
+// the car instead of limiting it. The lease fallback (leaseFallbackA) rounds to whole amps
+// differently, so it does not use this.
+func (m *Manager) restCurrentLocked(minA float64) float64 {
+	return math.Max(m.cfg.FailsafeA, minA)
+}
+
 func (m *Manager) clampLocked(name string, current, minA float64, enabled bool, offered float64) float64 {
 	if !m.cfg.Enabled || m.unsupported != "" {
+		// a fail-safe of 0 means no limit while off, not a cap at the minimum
 		if m.cfg.FailsafeA > 0 {
-			return math.Min(current, math.Max(m.cfg.FailsafeA, minA))
+			return math.Min(current, m.restCurrentLocked(minA))
 		}
 		return current
 	}
@@ -407,12 +417,16 @@ func (m *Manager) clampLocked(name string, current, minA float64, enabled bool, 
 		return math.Min(current, math.Max(offered, minA))
 	}
 
+	i := m.lpIndex(name)
+	finished := i >= 0 && m.lps[i].finished != ""
 	if m.armed && !m.answeringLocked() {
 		// the loop is not (yet) answering: never more than the minimum
+		if finished && enabled {
+			return math.Max(minA, 0) // not a stop either, see below
+		}
 		return math.Min(hold(), math.Max(minA, 0))
 	}
-	i := m.lpIndex(name)
-	if i >= 0 && m.lps[i].finished != "" {
+	if finished {
 		// no command wakes a finished car: a stopped one is not started again, and a running one
 		// is not stopped either when evcc's mode stops wanting current (the end of a cheap window).
 		// Also in standby: by 08:00 the other car is usually done and the loop long disarmed.
@@ -420,7 +434,11 @@ func (m *Manager) clampLocked(name string, current, minA float64, enabled bool, 
 		if !enabled {
 			return 0
 		}
-		return math.Max(float64(m.lps[i].rest), minA) // below the minimum would be a stop
+		rest := float64(m.lps[i].rest)
+		if current > 0 {
+			rest = math.Min(rest, current) // only ever a cap of what evcc asks for
+		}
+		return math.Max(rest, minA) // below the minimum would be a stop
 	}
 	if !m.armed {
 		if current > 0 {
@@ -703,34 +721,8 @@ func (m *Manager) step(ctx context.Context) {
 		st := states[i]
 		c := cfgs[i]
 		phases := max(st.Phases, 1)
-		measured, stale, src := 0.0, true, "evcc"
-		switch {
-		case c.MeasureTopic != "" && !st.Connected:
-			// a feed from the car (e.g. TeslaMate) reports it wherever it charges: a loadpoint
-			// without a car draws nothing, else a car on another charger is counted twice
-			measured, stale, src = 0, false, "mqtt"
-		case c.MeasureTopic != "":
-			if v, ok := m.feed(c.MeasureTopic); ok {
-				if c.MeasureUnit == "W" {
-					v = v / volts
-				}
-				measured, src = math.Max(v, 0), "mqtt"
-				stale = !m.feedFresh(c.MeasureTopic, measureStaleS)
-			} else {
-				measured, stale, src = lastCycleAmps(st, volts), true, "evcc"
-			}
-		case l.liveOK && time.Since(l.liveAt) <= liveFreshS*time.Second:
-			measured, stale, src = l.live, false, "charger"
-		default:
-			measured, stale, src = lastCycleAmps(st, volts), true, "evcc"
-			// a fast charger that stops answering while charging leaves the loop blind
-			if c.Fast && liveErr[i] != nil && !errors.Is(liveErr[i], api.ErrNotAvailable) {
-				if st.Charging || st.Enabled {
-					blindCharger = true
-				}
-				m.lastError = fmt.Sprintf("%s current: %v", st.Title, liveErr[i])
-			}
-		}
+		measured, stale, src, blind := m.measureLocked(l, st, c, volts, liveErr[i])
+		blindCharger = blindCharger || blind
 
 		m.updateFinishedLocked(l, st, c, measured, stale)
 		wants := l.wants(st)
@@ -739,7 +731,7 @@ func (m *Manager) step(ctx context.Context) {
 		if p, ok := m.probes[l.name]; ok {
 			maxA = math.Min(maxA, math.Max(p, st.MinA)*float64(phases))
 		}
-		if wants && st.DemandA > 0 {
+		if wants {
 			maxA = math.Min(maxA, math.Floor(st.DemandA+1e-9)*float64(phases))
 		}
 		key := LearnKey(l.name, st.Vehicle)
@@ -794,25 +786,19 @@ func (m *Manager) step(ctx context.Context) {
 	}
 
 	// actuation
-	byKey := map[string]int{}
-	for i, l := range m.lps {
-		byKey[l.name] = i
-	}
 	for _, c := range cmd.Lps {
 		if c.Act == ActNone {
 			continue
 		}
-		i, ok := byKey[c.Key]
-		if !ok {
+		i := m.lpIndex(c.Key)
+		if i < 0 {
 			continue
 		}
 		l := m.lps[i]
 		if l.finished != "" {
-			// capped at the rest current while enabled, left alone when stopped, whatever the
-			// controller does with a loadpoint that wants nothing
-			if states[i].Enabled {
-				l.setWant(l.rest, false)
-			}
+			// the controller's commands never reach a finished car: a stale feed makes it look like
+			// a car ignoring a pause, and its stop (applied as 0 once evcc's mode wants nothing)
+			// would wake it. Its own cycle caps it (clampLocked).
 			continue
 		}
 		amps := 0
@@ -839,6 +825,34 @@ func (m *Manager) step(ctx context.Context) {
 	m.flushRecords(states)
 	m.status = tel.Note
 	m.publishLocked()
+}
+
+// measureLocked picks the loadpoint's current reading for this step: its MQTT feed, else the
+// live charger reading, else evcc's last cycle. blind is true when a fast charger stopped
+// answering while it may be charging, which leaves the loop blind.
+func (m *Manager) measureLocked(l *managedLp, st LpState, c LpConfig, volts float64, liveErr error) (measured float64, stale bool, src string, blind bool) {
+	switch {
+	case c.MeasureTopic != "" && !st.Connected:
+		// a feed from the car (e.g. TeslaMate) reports it wherever it charges: a loadpoint
+		// without a car draws nothing, else a car on another charger is counted twice
+		return 0, false, "mqtt", false
+	case c.MeasureTopic != "":
+		v, ok := m.feed(c.MeasureTopic)
+		if !ok {
+			return lastCycleAmps(st, volts), true, "evcc", false
+		}
+		if c.MeasureUnit == "W" {
+			v = v / volts
+		}
+		return math.Max(v, 0), !m.feedFresh(c.MeasureTopic, measureStaleS), "mqtt", false
+	case l.liveOK && time.Since(l.liveAt) <= liveFreshS*time.Second:
+		return l.live, false, "charger", false
+	}
+	if c.Fast && liveErr != nil && !errors.Is(liveErr, api.ErrNotAvailable) {
+		blind = st.Charging || st.Enabled
+		m.lastError = fmt.Sprintf("%s current: %v", st.Title, liveErr)
+	}
+	return lastCycleAmps(st, volts), true, "evcc", blind
 }
 
 // readLive reads the charger currents outside the lock: fast chargers every step, the others
@@ -1137,7 +1151,7 @@ func (m *Manager) flushRecords(states []LpState) {
 			m.stillborn = 0
 		} else if rec.Exit != "no draw" {
 			m.stillborn++
-			if StillbornLimit > 0 && m.stillborn >= StillbornLimit && m.stoodDown == "" {
+			if m.stillborn >= StillbornLimit && m.stoodDown == "" {
 				m.stoodDown = rec.Exit
 				if m.stoodDown == "" {
 					m.stoodDown = "it ended immediately"
@@ -1156,11 +1170,16 @@ func (m *Manager) flushRecords(states []LpState) {
 			hiV, hiS = rec.SettledVolts, rec.SettledVaKVA
 		}
 		m.learner.Supply(rec.BaseVolts, rec.BaseVaKVA, hiV, hiS)
-		if m.store != nil {
-			if err := m.store.Save(keyBursts, m.bursts); err != nil {
-				m.log.WARN.Printf("persist bursts: %v", err)
-			}
-		}
+		m.saveBurstsLocked()
+	}
+}
+
+func (m *Manager) saveBurstsLocked() {
+	if m.store == nil {
+		return
+	}
+	if err := m.store.Save(keyBursts, m.bursts); err != nil {
+		m.log.WARN.Printf("persist bursts: %v", err)
 	}
 }
 
@@ -1373,7 +1392,10 @@ func (m *Manager) UpdateConfig(patch []byte) (Config, error) {
 		m.mu.Unlock()
 		return Config{}, fmt.Errorf("invalid json: %w", err)
 	}
-	deepMerge(merged, p)
+	if err := deepMerge(merged, p); err != nil {
+		m.mu.Unlock()
+		return Config{}, err
+	}
 	raw, _ = json.Marshal(merged)
 	var next Config
 	if err := json.Unmarshal(raw, &next); err != nil {
@@ -1458,9 +1480,8 @@ func (m *Manager) Import(b Backup) error {
 	if err := json.Unmarshal(raw, &next); err != nil {
 		return fmt.Errorf("invalid settings: %w", err)
 	}
-	if next.Settings.Supercharge == nil {
-		next.Settings.Supercharge = map[string]int64{}
-	}
+	// supercharge is armed here, by hand: ticks from the file name another installation's loadpoints
+	next.Settings.Supercharge = map[string]int64{}
 	// an export from before the charger lease has no leaseS; 0 is below its limit, so unset
 	if next.Settings.LeaseS == 0 {
 		next.Settings.LeaseS = DefaultSettings().LeaseS
@@ -1484,15 +1505,12 @@ func (m *Manager) Import(b Backup) error {
 	}
 
 	m.mu.Lock()
+	next.Settings.Supercharge = m.cfg.Settings.Supercharge
 	m.applyConfigLocked(next)
 	m.learner = learner
 	m.learner.Dirty = true
 	m.bursts = slices.Clone(b.Bursts)
-	if m.store != nil {
-		if err := m.store.Save(keyBursts, m.bursts); err != nil {
-			m.log.WARN.Printf("persist bursts: %v", err)
-		}
-	}
+	m.saveBurstsLocked()
 	m.log.INFO.Printf("imported configuration, learned behaviour for %d loadpoint/vehicle pairs and %d bursts", len(m.learner.bags), len(m.bursts))
 	m.mu.Unlock()
 
@@ -1501,16 +1519,23 @@ func (m *Manager) Import(b Backup) error {
 	return nil
 }
 
-func deepMerge(dst, src map[string]any) {
+func deepMerge(dst, src map[string]any) error {
 	for k, v := range src {
+		if v == nil {
+			// a null would decode as zero and be clamped to a limit: not what was sent
+			return fmt.Errorf("invalid settings: %s is null", k)
+		}
 		if sv, ok := v.(map[string]any); ok {
-			if dv, ok := dst[k].(map[string]any); ok && k != "supercharge" {
-				deepMerge(dv, sv)
+			if dv, ok := dst[k].(map[string]any); ok {
+				if err := deepMerge(dv, sv); err != nil {
+					return err
+				}
 				continue
 			}
 		}
 		dst[k] = v
 	}
+	return nil
 }
 
 func (m *Manager) kick() {

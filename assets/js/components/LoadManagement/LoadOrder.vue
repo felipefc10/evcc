@@ -33,7 +33,7 @@
 import { defineComponent, type PropType } from "vue";
 import api from "@/api";
 import LoadLoadpointCard from "./LoadLoadpointCard.vue";
-import { errorText, lpColor } from "./state";
+import { chargeFirstWrites, errorText, lpColor, PRIORITY_TOP } from "./state";
 import type { LoadLoadpoint, LoadState } from "@/types/supercharge";
 
 interface Arrangement {
@@ -42,7 +42,6 @@ interface Arrangement {
 	ties: boolean[];
 }
 
-const TOP = 10;
 const PENDING_MS = 10000;
 
 // "Which car charges first" is evcc's priority number: larger is served first and equal
@@ -65,6 +64,8 @@ export default defineComponent({
 			moved: false,
 			error: "",
 			timer: undefined as ReturnType<typeof setTimeout> | undefined,
+			// one per write: each lets its numbers go after PENDING_MS
+			wantTimers: [] as ReturnType<typeof setTimeout>[],
 			cleanup: null as null | (() => void),
 			// cards that share a priority keep the order they were last shown in
 			lastOrder: [] as string[],
@@ -137,6 +138,7 @@ export default defineComponent({
 	beforeUnmount() {
 		this.cleanup?.();
 		clearTimeout(this.timer);
+		this.wantTimers.forEach(clearTimeout);
 	},
 	methods: {
 		lpColor,
@@ -149,7 +151,7 @@ export default defineComponent({
 			return lp.name in this.wanted ? this.wanted[lp.name]! : lp.priority;
 		},
 		numbers(a: Arrangement): number[] {
-			let p = TOP;
+			let p = PRIORITY_TOP;
 			return a.order.map((_, i) => {
 				if (i > 0 && !a.ties[i]) p = Math.max(0, p - 1);
 				return p;
@@ -170,13 +172,15 @@ export default defineComponent({
 			const wanted = { ...this.wanted };
 			changes.forEach((c) => (wanted[c.lp.name] = c.p));
 			this.wanted = wanted;
-			setTimeout(() => {
+			const t = setTimeout(() => {
+				this.wantTimers = this.wantTimers.filter((x) => x !== t);
 				const left = { ...this.wanted };
 				changes.forEach((c) => {
 					if (left[c.lp.name] === c.p) delete left[c.lp.name];
 				});
 				this.wanted = left;
 			}, PENDING_MS);
+			this.wantTimers.push(t);
 			try {
 				await Promise.all(
 					changes.map((c) => api.post(`loadpoints/${c.lp.index + 1}/priority/${c.p}`))
@@ -191,18 +195,12 @@ export default defineComponent({
 			}
 		},
 		setPriority(lp: LoadLoadpoint, p: number) {
-			const want = Math.max(0, Math.min(TOP, p));
+			const want = Math.max(0, Math.min(PRIORITY_TOP, p));
 			if (want === this.prio(lp)) return;
 			this.write([{ lp, p: want }]);
 		},
-		// this car on top: it gets the highest number, anyone already there steps down one
 		chargeFirst(lp: LoadLoadpoint) {
-			const changes = [{ lp, p: TOP }];
-			for (const other of this.lps) {
-				if (other.name !== lp.name && this.prio(other) >= TOP) {
-					changes.push({ lp: other, p: TOP - 1 });
-				}
-			}
+			const changes = chargeFirstWrites(lp, this.lps, (o) => this.prio(o));
 			this.write(changes.filter((c) => this.prio(c.lp) !== c.p));
 		},
 		// a drop writes 10, 9, 8 … down the list
@@ -289,16 +287,22 @@ export default defineComponent({
 				this.drag = null;
 				if (this.moved && result) this.commit(result);
 			};
+			// the browser took the pointer away mid-drag: put the cards back, write nothing
+			const onCancel = () => {
+				this.cleanup?.();
+				this.live = null;
+				this.drag = null;
+			};
 			this.cleanup = () => {
 				document.body.style.userSelect = "";
 				window.removeEventListener("pointermove", onMove);
 				window.removeEventListener("pointerup", onUp);
-				window.removeEventListener("pointercancel", onUp);
+				window.removeEventListener("pointercancel", onCancel);
 				this.cleanup = null;
 			};
 			window.addEventListener("pointermove", onMove);
 			window.addEventListener("pointerup", onUp);
-			window.addEventListener("pointercancel", onUp);
+			window.addEventListener("pointercancel", onCancel);
 		},
 	},
 });
