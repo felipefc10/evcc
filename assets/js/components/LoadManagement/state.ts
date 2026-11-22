@@ -25,6 +25,20 @@ export function superchargePaused(lp: LoadLoadpoint, s: LoadState): boolean {
   return lp.supercharge && (!!s.burstStoodDown || s.blind > 0 || s.tempBlock || lp.paused);
 }
 
+// the burst exit codes the server writes; anything else is shown as it came
+const EXITS = ["deadline", "bump margin", "closeness", "meter blind", "no draw", "icp alarm"];
+
+// the i18n key of an exit code under bursts.exits, "" for an unknown one
+export function exitKey(exit: string): string {
+  return EXITS.includes(exit) ? exit.replace(/ /g, "_") : "";
+}
+
+// a burst exit in the reader's words, also why supercharging stood itself down
+export function exitLabel(exit: string, t: (key: string) => string): string {
+  const k = exitKey(exit);
+  return k ? t(`loadManagement.bursts.exits.${k}.label`) : exit;
+}
+
 // a car higher in the order that is charging now, so this one may wait
 export function carAhead(lp: LoadLoadpoint, s: LoadState): LoadLoadpoint | undefined {
   return (s.loadpoints || []).find(
@@ -69,4 +83,19 @@ export function carHere(lp: LoadLoadpoint, s: LoadState): LoadCar | undefined {
   return (s.cars || []).find(
     (c) => !c.error && c.plugged && !c.manual && (c.at === lp.name || (c.probing && c.loadpoint === lp.name))
   );
+}
+
+// evcc's highest priority, where "Charge first" puts a car
+export const PRIORITY_TOP = 10;
+
+// the priority writes of "Charge first": this car on top, anyone already there one below
+export function chargeFirstWrites(
+  lp: LoadLoadpoint,
+  lps: LoadLoadpoint[],
+  prio: (o: LoadLoadpoint) => number = (o) => o.priority
+): { lp: LoadLoadpoint; p: number }[] {
+  const below = lps
+    .filter((o) => o.name !== lp.name && prio(o) >= PRIORITY_TOP)
+    .map((o) => ({ lp: o, p: PRIORITY_TOP - 1 }));
+  return [{ lp, p: PRIORITY_TOP }, ...below];
 }

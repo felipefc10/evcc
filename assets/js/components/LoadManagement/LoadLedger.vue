@@ -150,7 +150,7 @@
 import { defineComponent, type PropType } from "vue";
 import formatter from "@/mixins/formatter";
 import type { LoadState } from "@/types/supercharge";
-import { lpColor, rulerMax, superchargeDrawing } from "./state";
+import { exitLabel, lpColor, rulerMax, superchargeDrawing } from "./state";
 
 interface Segment {
 	id: string;
@@ -232,7 +232,7 @@ export default defineComponent({
 					width: w(this.house),
 					color: "",
 					cls: "ledger-seg--house",
-					title: `${this.$t("loadManagement.ledger.house")} ${this.fmtKva(this.house)} kVA`,
+					title: `${this.$t("loadManagement.ledger.house")} ${this.kvaText(this.house)}`,
 				},
 			];
 			for (const c of this.scaledCars.filter((c) => c.kva > 0.01)) {
@@ -241,7 +241,7 @@ export default defineComponent({
 					width: w(c.kva),
 					color: c.color,
 					cls: "",
-					title: `${c.name} ${this.fmtKva(c.kva)} kVA · ${this.fmtNumber(c.amps, 1)} A`,
+					title: `${c.name} ${this.kvaText(c.kva)} · ${this.fmtNumber(c.amps, 1)} A`,
 				});
 			}
 			if (this.free > 0.01) {
@@ -250,7 +250,7 @@ export default defineComponent({
 					width: w(this.free),
 					color: "",
 					cls: "ledger-seg--free",
-					title: `${this.$t("loadManagement.ledger.free")} ${this.fmtKva(this.free)} kVA`,
+					title: `${this.$t("loadManagement.ledger.free")} ${this.kvaText(this.free)}`,
 				});
 			}
 			return res;
@@ -261,7 +261,7 @@ export default defineComponent({
 				{
 					id: "house",
 					name: this.$t("loadManagement.ledger.house"),
-					value: `${this.fmtKva(this.house)} kVA`,
+					value: this.kvaText(this.house),
 					color: "",
 					cls: "swatch--house",
 					hidden: false,
@@ -269,7 +269,7 @@ export default defineComponent({
 				...this.scaledCars.map((c) => ({
 					id: c.id,
 					name: c.name,
-					value: `${this.fmtKva(c.kva)} kVA`,
+					value: this.kvaText(c.kva),
 					color: c.color,
 					cls: "",
 					hidden: false,
@@ -280,7 +280,7 @@ export default defineComponent({
 			res.push({
 				id: "over",
 				name: this.$t("loadManagement.ledger.over"),
-				value: `${this.fmtKva(Math.max(0, over))} kVA`,
+				value: this.kvaText(Math.max(0, over)),
 				color: "",
 				cls: "swatch--over",
 				hidden: over <= 0,
@@ -303,7 +303,7 @@ export default defineComponent({
 		},
 		statusSentence(): string {
 			const s = this.state;
-			const line = `${this.fmtKva(s.thresholdKva)} kVA`;
+			const line = this.kvaText(s.thresholdKva);
 			if (!s.enabled) return this.$t("loadManagement.status.off");
 			if (!s.configured) return this.$t("loadManagement.status.notConfigured");
 			if (!s.armed) return this.$t("loadManagement.status.standby");
@@ -312,7 +312,7 @@ export default defineComponent({
 			if (s.phase === "burst") {
 				return this.$t("loadManagement.status.burst", {
 					line,
-					target: `${this.fmtKva(s.burstKva)} kVA`,
+					target: this.kvaText(s.burstKva),
 				});
 			}
 			const lps = s.loadpoints || [];
@@ -348,7 +348,7 @@ export default defineComponent({
 			const on = (this.state.loadpoints || []).some((lp) => lp.supercharge);
 			if (!on || !this.state.burstStoodDown) return "";
 			return this.$t("loadManagement.supercharge.stoodDown", {
-				reason: this.state.burstStoodDown,
+				reason: exitLabel(this.state.burstStoodDown, (k) => this.$t(k)),
 			});
 		},
 		closenessPct(): number {
@@ -379,7 +379,7 @@ export default defineComponent({
 			return this.pos(this.total) - this.linePos;
 		},
 		averageValue(): string {
-			return this.state.avgKva > 0 ? `${this.fmtKva(this.state.avgKva)} kVA` : "—";
+			return this.state.avgKva > 0 ? this.kvaText(this.state.avgKva) : "—";
 		},
 		averageNote(): string {
 			if (this.state.avgKva <= 0) return this.$t("loadManagement.stats.averageHelp");
@@ -414,6 +414,9 @@ export default defineComponent({
 		},
 		fmtKva(kva: number): string {
 			return this.fmtNumber(kva || 0, 2);
+		},
+		kvaText(kva: number): string {
+			return `${this.fmtKva(kva)} kVA`;
 		},
 	},
 });

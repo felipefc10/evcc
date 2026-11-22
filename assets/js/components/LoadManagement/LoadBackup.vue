@@ -10,11 +10,16 @@
 			>
 				{{ $t("loadManagement.backup.export") }}
 			</button>
-			<label class="btn btn-outline-primary mb-0" for="lmImportFile">
+			<!-- a real button so the keyboard reaches it; the file input itself stays hidden -->
+			<button
+				type="button"
+				class="btn btn-outline-primary"
+				data-testid="load-import"
+				@click="($refs['file'] as HTMLInputElement).click()"
+			>
 				{{ $t("loadManagement.backup.import") }}
-			</label>
+			</button>
 			<input
-				id="lmImportFile"
 				ref="file"
 				class="d-none"
 				type="file"
@@ -72,7 +77,8 @@ export default defineComponent({
 				a.href = URL.createObjectURL(blob);
 				a.download = "load-management.json";
 				a.click();
-				URL.revokeObjectURL(a.href);
+				// some browsers start the download after click() returns; revoking at once can cancel it
+				setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 			} catch (e) {
 				this.fail(e);
 			}

@@ -2,6 +2,7 @@ package supercharge
 
 import (
 	"context"
+	"math"
 	"testing"
 	"time"
 
@@ -313,29 +314,59 @@ func TestFinishedHandBackIsRunningAtTheRestCurrent(t *testing.T) {
 	assert.Greater(t, m.Clamp("lp-2", 32, 2, true, 7), 0.0, "its own cycle does not stop it")
 }
 
-func TestFinishedRunningCarIsNotStopped(t *testing.T) {
+func TestFinishedCarIsNeverStoppedByTheClamp(t *testing.T) {
 	// 08:00, the cheap window ends: evcc's mode stops wanting current. A stop would wake the
-	// finished car, so it stays enabled at the rest current, which it does not draw anyway
-	m, _, _ := twoCars(t, LpConfig{StateTopic: tmState})
-	say(m, "Complete")
-	advance(m, 1)
-	require.NotEmpty(t, view(m, "lp-2").Finished)
-	assert.Equal(t, 7.0, m.Clamp("lp-2", 0, 2, true, 16), "no stop for a running finished car")
-	assert.Equal(t, 7.0, m.Clamp("lp-2", 32, 2, true, 7), "no raise either")
-	assert.Equal(t, 0.0, m.Clamp("lp-2", 32, 2, false, 0), "no start")
+	// finished car, so it stays enabled at the rest current, which it does not draw anyway.
+	// 22 Nov live: also in standby (the other car done at 02:02, the loop disarmed at 02:07).
+	for _, mode := range []string{"armed", "standby", "not answering"} {
+		m, _, _ := twoCars(t, LpConfig{StateTopic: tmState})
+		say(m, "Complete")
+		advance(m, 1)
+		require.NotEmpty(t, view(m, "lp-2").Finished)
+		switch mode {
+		case "standby":
+			m.running, m.armed, m.armedWhy = false, false, ""
+		case "not answering":
+			m.heartbeat = time.Now().Add(-time.Hour)
+		}
+		rest := 7.0
+		if mode == "not answering" {
+			rest = 2 // never more than the minimum while the loop is not answering
+		}
+		assert.Equal(t, rest, m.Clamp("lp-2", 0, 2, true, 16), "%s: no stop", mode)
+		assert.Equal(t, rest, m.Clamp("lp-2", 32, 2, true, 7), "%s: no raise", mode)
+		assert.Equal(t, 0.0, m.Clamp("lp-2", 32, 2, false, 0), "%s: no start", mode)
+		assert.Equal(t, math.Min(rest, 6), m.Clamp("lp-2", 6, 2, true, 7), "%s: never above what evcc asks", mode)
+		if mode == "standby" {
+			assert.Empty(t, m.armedWhy, "the finished car's own cycle does not arm")
+		}
+	}
 }
 
-func TestFinishedCarIsNotStoppedInStandby(t *testing.T) {
-	// 22 Nov live: the other car was done at 02:02, the loop disarmed at 02:07, and at 08:00 the
-	// stop to the finished car went out anyway, because the rule was only reached while armed
-	m, _, _ := twoCars(t, LpConfig{StateTopic: tmState})
+func TestFinishedCarGetsNoControllerCommand(t *testing.T) {
+	// a feed still showing a draw makes the paused finished car look like a car ignoring a pause:
+	// the controller's repeated stops must not reach it (applied as 0 they would disable it)
+	const feed = "car/current"
+	m, _, dumb := twoCars(t, LpConfig{StateTopic: tmState, MeasureTopic: feed})
+	draws := func() {
+		m.feedsMu.Lock()
+		m.feeds[feed] = feedValue{v: 3, at: time.Now()}
+		m.feedsMu.Unlock()
+	}
+	draws()
 	say(m, "Complete")
 	advance(m, 1)
 	require.NotEmpty(t, view(m, "lp-2").Finished)
-
-	m.running, m.armed, m.armedWhy = false, false, ""
-	assert.Equal(t, 7.0, m.Clamp("lp-2", 0, 2, true, 7), "no stop in standby")
-	assert.Equal(t, 7.0, m.Clamp("lp-2", 32, 2, true, 7), "no raise in standby")
-	assert.Equal(t, 0.0, m.Clamp("lp-2", 32, 2, false, 0), "no start in standby")
-	assert.Empty(t, m.armedWhy, "the finished car's own cycle does not arm")
+	dumb.st.DemandA = 0 // 08:00
+	l := m.lps[1]
+	for range 60 {
+		draws()
+		advance(m, 1)
+		l.mu.Lock()
+		if l.want != nil {
+			assert.Equal(t, -1, *l.want, "only handed to its own cycle")
+		}
+		l.mu.Unlock()
+	}
+	require.NotEmpty(t, view(m, "lp-2").Finished)
 }

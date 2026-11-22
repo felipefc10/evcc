@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -180,4 +181,29 @@ func TestFeedOfLoadpointWithoutCar(t *testing.T) {
 			assert.Zero(t, lps[1].MeasuredRawA)
 		}
 	}
+}
+
+type countingMeter struct{ n *atomic.Int32 }
+
+func (m countingMeter) CurrentPower() (float64, error) {
+	m.n.Add(1)
+	return 700, nil
+}
+
+func TestSelftestIsNotASecondMeterPoller(t *testing.T) {
+	// the self-test needs no login: asked again within selftestEveryS it answers from the last run,
+	// and while the loop runs it uses the loop's reading
+	var n atomic.Int32
+	m := NewManager(util.NewLogger("test"), memStore{}, nil, func(string, any) {}, Plant{Grid: countingMeter{&n}})
+	m.cfg.MeterURI = ""
+	m.meter = m.meterFor(m.cfg)
+	for range 5 {
+		m.Selftest(context.Background())
+	}
+	assert.Equal(t, int32(1), n.Load(), "one reading for five asks")
+
+	m.selftestAt = time.Time{}
+	m.running, m.lastReading = true, Reading{OK: true, Watts: 700, VaKVA: 0.7}
+	m.Selftest(context.Background())
+	assert.Equal(t, int32(1), n.Load(), "the loop's reading while it runs")
 }
