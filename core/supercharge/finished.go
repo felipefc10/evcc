@@ -26,12 +26,6 @@ func (l *managedLp) wants(st LpState) bool {
 	return st.wants() && l.finished == ""
 }
 
-// finishedLocked reports whether the named loadpoint's car finished by itself
-func (m *Manager) finishedLocked(name string) bool {
-	i := m.lpIndex(name)
-	return i >= 0 && m.lps[i].finished != ""
-}
-
 // lowerLimit is the lower of evcc's limit and the car's own, 0 when neither is set
 func lowerLimit(st LpState) int {
 	lim := st.LimitSoc
