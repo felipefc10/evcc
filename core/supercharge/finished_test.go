@@ -324,3 +324,18 @@ func TestFinishedRunningCarIsNotStopped(t *testing.T) {
 	assert.Equal(t, 7.0, m.Clamp("lp-2", 32, 2, true, 7), "no raise either")
 	assert.Equal(t, 0.0, m.Clamp("lp-2", 32, 2, false, 0), "no start")
 }
+
+func TestFinishedCarIsNotStoppedInStandby(t *testing.T) {
+	// 22 Nov live: the other car was done at 02:02, the loop disarmed at 02:07, and at 08:00 the
+	// stop to the finished car went out anyway, because the rule was only reached while armed
+	m, _, _ := twoCars(t, LpConfig{StateTopic: tmState})
+	say(m, "Complete")
+	advance(m, 1)
+	require.NotEmpty(t, view(m, "lp-2").Finished)
+
+	m.running, m.armed, m.armedWhy = false, false, ""
+	assert.Equal(t, 7.0, m.Clamp("lp-2", 0, 2, true, 7), "no stop in standby")
+	assert.Equal(t, 7.0, m.Clamp("lp-2", 32, 2, true, 7), "no raise in standby")
+	assert.Equal(t, 0.0, m.Clamp("lp-2", 32, 2, false, 0), "no start in standby")
+	assert.Empty(t, m.armedWhy, "the finished car's own cycle does not arm")
+}
