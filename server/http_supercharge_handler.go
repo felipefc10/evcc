@@ -40,7 +40,7 @@ func (s *HTTPd) RegisterSuperchargeHandlers(m *supercharge.Manager, ensureAuth m
 	}
 
 	for _, r := range routes {
-		api.Methods(r.Methods()...).Path(r.Pattern).Handler(r.HandlerFunc)
+		api.Methods(r.Method).Path(r.Pattern).Handler(r.HandlerFunc)
 	}
 }
 
