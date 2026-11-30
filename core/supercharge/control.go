@@ -196,10 +196,14 @@ type Telemetry struct {
 	StoodOff           map[string]int64 `json:"-"`
 	Note               string           `json:"note"`
 	Lps                []LpTelemetry    `json:"lps"`
+
+	// NoUptake: offered at least its minimum and drew nothing for NoUptakeS, this step, rival or
+	// not. The finished rule reads it; a car alone is never stood down (nobody needs its share).
+	NoUptake map[string]bool `json:"-"`
 }
 
 func newTelemetry(phase Phase) Telemetry {
-	return Telemetry{Phase: phase, StoodOff: map[string]int64{}}
+	return Telemetry{Phase: phase, StoodOff: map[string]int64{}, NoUptake: map[string]bool{}}
 }
 
 // BurstRecord is one line per burst
@@ -429,6 +433,7 @@ func (c *Controller) watchUptake(sm *Sample) {
 		if sm.T-since < NoUptakeS {
 			continue
 		}
+		c.Tel.NoUptake[key] = true
 		others := false
 		for k := range rivals {
 			if k != key {
@@ -1320,6 +1325,7 @@ func (c *Controller) Step(sm *Sample) Command {
 	c.refreshCadence()
 	c.mirrorMeter(sm)
 	c.waits = map[string]float64{}
+	c.Tel.NoUptake = map[string]bool{}
 	if sm.OK {
 		c.blind = 0
 		c.blindHold = ""

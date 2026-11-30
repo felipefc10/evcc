@@ -813,7 +813,8 @@ func (m *Manager) step(ctx context.Context) {
 	}
 
 	for i, l := range m.lps {
-		if until, ok := tel.StoodOff[l.name]; ok && until != l.standSaid {
+		// a stand-down needs a rival; a car alone that stopped at its limit is just as finished
+		if until, ok := tel.StoodOff[l.name]; (ok && until != l.standSaid) || tel.NoUptake[l.name] {
 			m.finishByLimitLocked(l, states[i], cfgs[i])
 		}
 	}
