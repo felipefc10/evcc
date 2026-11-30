@@ -370,3 +370,60 @@ func TestFinishedCarGetsNoControllerCommand(t *testing.T) {
 	}
 	require.NotEmpty(t, view(m, "lp-2").Finished)
 }
+
+// finishedWithin runs one-second steps until lp is finished, false when it is not within s seconds.
+// idle says whether the no-uptake test fired for it on the way: a "not finished" then means a
+// guard refused it, not that the path was never reached.
+func finishedWithin(m *Manager, name string, s int) (finished, idle bool) {
+	for range s {
+		advance(m, 1)
+		idle = idle || m.ctl.Tel.NoUptake[name]
+		if view(m, name).Finished != "" {
+			return true, idle
+		}
+	}
+	return false, idle
+}
+
+// 30 Nov 2026: the Tesla finished, the Zoe stopped at 100 % alone on the Wallbox. With no rival there
+// was no stand-down, so it was paused and resumed every 2 minutes until 08:00.
+func TestFinishedAloneAtItsLimit(t *testing.T) {
+	m, wb, _ := twoCars(t, LpConfig{StateTopic: tmState})
+	say(m, "Complete")
+	advance(m, 1)
+	require.NotEmpty(t, view(m, "lp-2").Finished)
+
+	wb.st.Soc, wb.st.LimitSoc = 100, 100 // evcc's 100 % is no limit to evcc, but the car is full
+	finished, _ := finishedWithin(m, "lp-1", 90)
+	require.True(t, finished, "offered, drew nothing, at its limit, alone")
+	assert.Contains(t, view(m, "lp-1").Finished, "100 %")
+	_, stood := m.ctl.Tel.StoodOff["lp-1"]
+	assert.False(t, stood, "the stand-down still needs a rival")
+	assert.Equal(t, 7.0, m.Clamp("lp-1", 32, 6, true, 32), "held enabled at the rest current, not stopped")
+}
+
+func TestFinishedAloneNotBelowTheLimit(t *testing.T) {
+	m, wb, dumb := twoCars(t, LpConfig{})
+	wb.st.Connected = false
+	dumb.st.Soc = 60 // cold battery, its own schedule, asleep: asked again as today
+	finished, idle := finishedWithin(m, "lp-2", 150)
+	assert.True(t, idle)
+	assert.False(t, finished)
+}
+
+func TestFinishedAloneTheStateStillDecides(t *testing.T) {
+	m, wb, _ := twoCars(t, LpConfig{StateTopic: tmState})
+	wb.st.Connected = false
+	say(m, "Stopped") // at its 75 % limit, yet the car says it is not done
+	finished, idle := finishedWithin(m, "lp-2", 150)
+	assert.True(t, idle)
+	assert.False(t, finished)
+}
+
+func TestFinishedAloneByTheBackup(t *testing.T) {
+	m, wb, _ := twoCars(t, LpConfig{}) // no state topic, the Tesla at its own 75 %
+	wb.st.Connected = false
+	finished, _ := finishedWithin(m, "lp-2", 90)
+	require.True(t, finished)
+	assert.Contains(t, view(m, "lp-2").Finished, "75 %")
+}
