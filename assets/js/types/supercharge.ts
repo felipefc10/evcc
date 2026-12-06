@@ -189,6 +189,7 @@ export interface LoadConfig {
   enabled: boolean;
   failsafeA: number;
   meterUri: string;
+  breakerTopic: string;
   q: number;
   k: number;
   contractKva: number;

@@ -1736,6 +1736,8 @@
       "enabledHelp": "Mantém a casa abaixo da linha de não-disparo e reparte a potência pela ordem de carregamento. Desligada, cada ponto de carga fica limitado.",
       "meterUri": "Contador",
       "meterUriHelp": "Vazio usa o contador da rede do evcc, lido uma vez por segundo durante o equilíbrio. Um endereço Shelly EM (Gen1 http://…/emeter/0 ou Gen2 http://…/rpc/EM1.GetStatus?id=0) é lido diretamente e também indica a potência reativa.",
+      "breakerTopic": "Dados do disjuntor (MQTT)",
+      "breakerTopicHelp": "Tópico MQTT opcional. Durante o equilíbrio, cada leitura vai para lá em JSON: kVA, o tempo que o contador contou acima da linha e se há um burst em curso. Uma vez por segundo enquanto um carro carrega, e uma mensagem com running a false quando deixa de ler o contador. Para um alarme de disjuntor externo que, de outro modo, seguiria um sensor mais lento. Vazio não envia nada.",
       "saved": "Guardado",
       "clamped": "Limitado a {value}",
       "normalised": "Guardado como {value}",
@@ -1929,7 +1931,8 @@
       "unitReadings": "leituras",
       "fastOf": "Carregador rápido {name}",
       "undoWas": "Anular (era {value})",
-      "meterUriPlaceholder": "contador da rede do evcc"
+      "meterUriPlaceholder": "contador da rede do evcc",
+      "breakerTopicPlaceholder": "não enviado"
     },
     "bursts": {
       "title": "Histórico de picos",

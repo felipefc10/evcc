@@ -1735,6 +1735,8 @@
       "enabledHelp": "Hält das Haus unter der Auslösegrenze und verteilt Leistung nach Ladereihenfolge. Ausgeschaltet wird stattdessen jeder Ladepunkt begrenzt.",
       "meterUri": "Zähler",
       "meterUriHelp": "Leer nutzt den Netzzähler von evcc, beim Ausgleich einmal pro Sekunde gelesen. Eine Shelly-EM-Adresse (Gen1 http://…/emeter/0 oder Gen2 http://…/rpc/EM1.GetStatus?id=0) wird stattdessen direkt gelesen und liefert auch die Blindleistung.",
+      "breakerTopic": "Sicherungsdaten (MQTT)",
+      "breakerTopicHelp": "Optionales MQTT-Topic. Beim Ausgleich geht jede Messung als JSON dorthin: kVA, die vom Zähler über der Linie gezählte Zeit und ob ein Burst läuft. Einmal pro Sekunde, solange ein Auto lädt, und eine Nachricht mit running auf false, sobald der Zähler nicht mehr gelesen wird. Für einen externen Sicherungsalarm, der sonst einem langsameren Sensor folgen würde. Leer sendet nichts.",
       "saved": "Gespeichert",
       "clamped": "Begrenzt auf {value}",
       "normalised": "Gespeichert als {value}",
@@ -1928,7 +1930,8 @@
       "unitReadings": "Werte",
       "fastOf": "{name} schnelle Wallbox",
       "undoWas": "Rückgängig (war {value})",
-      "meterUriPlaceholder": "Netzzähler von evcc"
+      "meterUriPlaceholder": "Netzzähler von evcc",
+      "breakerTopicPlaceholder": "nicht gesendet"
     },
     "bursts": {
       "title": "Boost-Verlauf",

@@ -104,11 +104,13 @@ type Config struct {
 	// FailsafeA limits every loadpoint while load management is switched off, 0 for no limit
 	FailsafeA float64 `json:"failsafeA"`
 	// MeterURI is a Shelly EM read directly, empty uses evcc's grid meter
-	MeterURI    string              `json:"meterUri"`
-	Q           float64             `json:"q"`
-	K           float64             `json:"k"`
-	ContractKVA float64             `json:"contractKva"`
-	Loadpoints  map[string]LpConfig `json:"loadpoints"`
+	MeterURI string `json:"meterUri"`
+	// BreakerTopic receives the meter readings and counter every step, empty for none (breaker.go)
+	BreakerTopic string              `json:"breakerTopic"`
+	Q            float64             `json:"q"`
+	K            float64             `json:"k"`
+	ContractKVA  float64             `json:"contractKva"`
+	Loadpoints   map[string]LpConfig `json:"loadpoints"`
 	// DumbCars maps the loadpoint of a dumb charger (driven through a car's api) to that car
 	DumbCars map[string]string `json:"dumbCars"`
 	Settings Settings          `json:"settings"`
@@ -138,6 +140,7 @@ func (c *Config) sanitize() {
 	c.K = math.Min(math.Max(c.K, 1), 2)
 	c.ContractKVA = math.Min(math.Max(c.ContractKVA, 1), 20)
 	c.MeterURI = strings.TrimSpace(c.MeterURI)
+	c.BreakerTopic = strings.TrimSpace(c.BreakerTopic)
 	c.FailsafeA = math.Min(math.Max(c.FailsafeA, 0), 32)
 	if c.Loadpoints == nil {
 		c.Loadpoints = map[string]LpConfig{}
@@ -624,6 +627,7 @@ func (m *Manager) runArmed(ctx context.Context) {
 		}
 		m.status = "standby"
 		m.releaseLeasesLocked()
+		m.breakerStoppedLocked()
 		m.mu.Unlock()
 		m.saveLearned(true)
 		// hand every loadpoint back to its own cycle
@@ -803,7 +807,7 @@ func (m *Manager) step(ctx context.Context) {
 		}
 		amps := 0
 		if c.Act == ActSet {
-			m.learner.Command(LearnKey(c.Key, states[i].Vehicle), sm.T, lps[i].MeasuredA, float64(c.Amps), states[i].Title)
+			m.learnCommandLocked(LearnKey(c.Key, states[i].Vehicle), sm.T, lps[i].MeasuredA, float64(c.Amps), states[i].Title)
 			phases := max(states[i].Phases, 1)
 			amps = c.Amps / phases
 		}
@@ -821,11 +825,23 @@ func (m *Manager) step(ctx context.Context) {
 	m.noteOutcomeLocked(sm, lps, now)
 
 	m.publishLeasesLocked(tel)
+	m.publishBreakerLocked(sm, tel)
 
 	m.addTrace(sm, cmd)
 	m.flushRecords(states)
 	m.status = tel.Note
 	m.publishLocked()
+}
+
+// learnCommandLocked starts a step response for the learner. A car drawing nothing is starting
+// (or restarting), not stepping: its start-up time is no raise delay (a Tesla restarted by HA
+// taught 25 s, 2026-12-06).
+func (m *Manager) learnCommandLocked(key string, t, measuredA, targetA float64, label string) {
+	if measuredA < learnDrawingA {
+		m.learner.Forget(key)
+		return
+	}
+	m.learner.Command(key, t, measuredA, targetA, label)
 }
 
 // measureLocked picks the loadpoint's current reading for this step: its MQTT feed, else the
@@ -1421,6 +1437,9 @@ func (m *Manager) UpdateConfig(patch []byte) (Config, error) {
 func (m *Manager) applyConfigLocked(next Config) {
 	next.sanitize()
 	wasEnabled := m.cfg.Enabled
+	if m.running && next.BreakerTopic != m.cfg.BreakerTopic {
+		m.breakerStoppedLocked() // the old topic hears no more readings
+	}
 	// Settings is shared with the controller by pointer: copy in place
 	settings := next.Settings
 	next.Settings = Settings{}
