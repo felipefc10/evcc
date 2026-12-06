@@ -227,23 +227,24 @@ export default defineComponent({
 			const parts: string[] = [];
 			if (this.lp.vehicle) parts.push(this.lp.vehicle);
 			if (this.superchargeWait) parts.push(this.superchargeWait);
+			// the forecast averages the last 10 minutes, so it holds through bursts too
+			const eta = this.lp.forecast?.etaAt;
+			const done = eta
+				? this.$t("loadManagement.reason.done", {
+						time: this.fmtAbsoluteDate(new Date(eta)),
+						duration: this.fmtDurationLong(this.lp.forecast.etaS || 0, "short"),
+					})
+				: "";
 			if (this.bursting) {
 				parts.push(this.$t("loadManagement.reason.bursting"));
+				if (done) parts.push(done);
 			} else if (this.normal) {
 				parts.push(
 					this.$t("loadManagement.reason.measured", {
 						amps: this.fmtNumber(this.lp.measuredA, 1),
 					})
 				);
-				const eta = this.lp.forecast?.etaAt;
-				if (eta) {
-					parts.push(
-						this.$t("loadManagement.reason.done", {
-							time: this.fmtAbsoluteDate(new Date(eta)),
-							duration: this.fmtDurationLong(this.lp.forecast.etaS || 0, "short"),
-						})
-					);
-				}
+				if (done) parts.push(done);
 			} else {
 				parts.push(
 					loadpointReason(this.lp, this.state, {

@@ -116,6 +116,22 @@
 							@change="onMeterUri"
 						/>
 					</SettingRow>
+					<SettingRow
+						id="lmBreakerTopic"
+						wide
+						:label="$t('loadManagement.settings.breakerTopic')"
+						:help="$t('loadManagement.settings.breakerTopicHelp')"
+						:feedback="feedback['breakerTopic']"
+					>
+						<input
+							id="lmBreakerTopic"
+							class="form-control"
+							type="text"
+							:value="config.breakerTopic"
+							:placeholder="$t('loadManagement.settings.breakerTopicPlaceholder')"
+							@change="onBreakerTopic"
+						/>
+					</SettingRow>
 					<template v-for="f in lineFields" :key="f.key">
 						<NumberRow
 							:ref="`row-${f.key}`"
@@ -941,6 +957,11 @@ export default defineComponent({
 			const el = e.target as HTMLInputElement;
 			const ok = await this.save({ meterUri: el.value }, "meterUri");
 			if (!ok) restore(el, this.config.meterUri);
+		},
+		async onBreakerTopic(e: Event) {
+			const el = e.target as HTMLInputElement;
+			const ok = await this.save({ breakerTopic: el.value }, "breakerTopic");
+			if (!ok) restore(el, this.config.breakerTopic);
 		},
 		// each blind action uses only one of these two settings
 		unusedBlindField(key: string): boolean {
