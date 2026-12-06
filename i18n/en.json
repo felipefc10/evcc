@@ -1735,6 +1735,8 @@
       "enabledHelp": "Keeps the house under the never-trip line and shares power by charging order. When off, every loadpoint is capped instead.",
       "meterUri": "Meter",
       "meterUriHelp": "Empty uses evcc's grid meter, read once a second while balancing. A Shelly EM address (Gen1 http://…/emeter/0 or Gen2 http://…/rpc/EM1.GetStatus?id=0) is read directly instead and also reports reactive power.",
+      "breakerTopic": "Breaker data (MQTT)",
+      "breakerTopicHelp": "Optional MQTT topic. While balancing, every reading goes there as JSON: kVA, the time the meter has counted above the line, and whether a burst runs. Once a second while a car charges, and a message with running set to false once it stops reading the meter. For an outside breaker alarm that would otherwise follow a slower sensor. Empty sends nothing.",
       "saved": "Saved",
       "clamped": "Limited to {value}",
       "normalised": "Saved as {value}",
@@ -1928,7 +1930,8 @@
       "unitReadings": "readings",
       "fastOf": "{name} fast charger",
       "undoWas": "Undo (was {value})",
-      "meterUriPlaceholder": "evcc grid meter"
+      "meterUriPlaceholder": "evcc grid meter",
+      "breakerTopicPlaceholder": "not sent"
     },
     "bursts": {
       "title": "Burst history",

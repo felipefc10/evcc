@@ -295,7 +295,7 @@ export default defineComponent({
 			phaseRemainingInterpolated: this.phaseRemaining,
 			pvRemainingInterpolated: this.pvRemaining,
 			chargeDurationInterpolated: this.chargeDuration,
-			chargeRemainingDurationInterpolated: this.chargeRemainingDuration,
+			chargeRemainingDurationInterpolated: 0,
 		};
 	},
 	computed: {
@@ -314,6 +314,13 @@ export default defineComponent({
 		// whole-house load management adds what this loadpoint is allowed and supercharge
 		lmOn(): boolean {
 			return !!(this.loadManagement && this.loadState && this.loadState.enabled);
+		},
+		// while load management drives a charging loadpoint its averaged forecast replaces evcc's,
+		// which follows the power of the moment (a supercharge burst or a base step). The average
+		// outlives a stop by up to 10 minutes, so only while charging.
+		remainingS(): number {
+			const eta = this.lmOn && this.charging ? this.loadManagement?.forecast?.etaS : null;
+			return eta && eta > 0 ? eta : this.chargeRemainingDuration;
 		},
 		integratedDevice() {
 			return this.chargerFeatureIntegratedDevice;
@@ -382,8 +389,11 @@ export default defineComponent({
 		chargeDuration() {
 			this.chargeDurationInterpolated = this.chargeDuration;
 		},
-		chargeRemainingDuration() {
-			this.chargeRemainingDurationInterpolated = this.chargeRemainingDuration;
+		remainingS: {
+			handler() {
+				this.chargeRemainingDurationInterpolated = this.remainingS;
+			},
+			immediate: true,
 		},
 	},
 	mounted() {

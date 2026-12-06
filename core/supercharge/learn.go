@@ -19,6 +19,7 @@ const (
 	learnArriveA      = 0.6
 	learnGiveUpS      = 90.0
 	learnMinStepA     = 3.0
+	learnDrawingA     = 1.0 // below it a car is starting, not following a step
 	learnMinSamples   = 4
 	maxEntryOffsetA   = 2.0
 	maxEntryResidualA = 1.25
@@ -161,6 +162,13 @@ func (l *Learner) Command(key string, t, measuredA, targetA float64, label strin
 		return
 	}
 	b.pending = &pending{tCmd: t, startA: measuredA, targetA: targetA}
+}
+
+// Forget drops a pending step response
+func (l *Learner) Forget(key string) {
+	if b, ok := l.bags[key]; ok {
+		b.pending = nil
+	}
 }
 
 // Observe feeds a measurement to a pending step response
