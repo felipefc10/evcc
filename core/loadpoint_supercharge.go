@@ -108,6 +108,16 @@ func (lp *Loadpoint) SuperchargeCurrents() ([]float64, error) {
 	return []float64{i1, i2, i3}, nil
 }
 
+// SuperchargeCarVolts reads the car's own voltage live from the charge meter (first phase)
+func (lp *Loadpoint) SuperchargeCarVolts() (float64, error) {
+	pv, ok := api.Cap[api.PhaseVoltages](lp.chargeMeter)
+	if !ok {
+		return 0, api.ErrNotAvailable
+	}
+	u1, _, _, err := pv.Voltages()
+	return u1, err
+}
+
 // SuperchargeApply commands the charger from the load manager, off the loadpoint's own cycle.
 // A negative value hands the loadpoint back to its own cycle.
 func (lp *Loadpoint) SuperchargeApply(amps int) error {

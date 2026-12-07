@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/evcc-io/evcc/api"
 	"github.com/evcc-io/evcc/util"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -157,6 +158,7 @@ type fakeLp struct{ st LpState }
 func (f *fakeLp) SuperchargeState() LpState               { return f.st }
 func (f *fakeLp) SuperchargeCurrents() ([]float64, error) { return nil, nil }
 func (f *fakeLp) SuperchargeApply(int) error              { return nil }
+func (f *fakeLp) SuperchargeCarVolts() (float64, error)   { return 0, api.ErrNotAvailable }
 
 func TestFeedOfLoadpointWithoutCar(t *testing.T) {
 	// a feed from the car (TeslaMate) reports it on any charger: the loadpoint without the car
