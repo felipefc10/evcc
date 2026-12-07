@@ -75,6 +75,9 @@ type Loadpoint interface {
 	SuperchargeCurrents() ([]float64, error)
 	// SuperchargeApply commands the charger, 0 disables it
 	SuperchargeApply(amps int) error
+	// SuperchargeCarVolts reads the car's own voltage from the charge meter (derate.go),
+	// api.ErrNotAvailable when the meter has none
+	SuperchargeCarVolts() (float64, error)
 }
 
 // LpConfig configures one loadpoint
@@ -213,6 +216,11 @@ type managedLp struct {
 	rest       int    // A per phase a finished loadpoint is held at
 	stateSeen  string // last state topic value acted on
 	idleSeen   bool   // seen not charging since it finished
+
+	der        derate // derate.go
+	carVolts   float64
+	carVoltsAt time.Time
+	noCarVolts bool // the charge meter reports no voltage
 }
 
 type feedValue struct {
@@ -390,6 +398,9 @@ func (m *Manager) Clamp(name string, current, minA float64, enabled bool, offere
 		// a probe only ever lowers, and never below the minimum: it cannot stop or start a car
 		res = math.Min(res, math.Max(p, minA))
 	}
+	if p := m.dipCapLocked(name); p > 0 && res > 0 {
+		res = math.Min(res, math.Max(p, minA)) // a derate dip, same rule
+	}
 	return res
 }
 
@@ -527,6 +538,9 @@ func (m *Manager) standby(ctx context.Context) {
 		}
 		// a car that finished by itself does not arm the loop, but its state is still followed
 		l := m.lps[i]
+		if !st.Connected {
+			l.der = derate{} // unplugged while the loop slept: a new plug-in starts afresh (derate.go)
+		}
 		m.updateFinishedLocked(l, st, m.cfg.Loadpoints[l.name], lastCycleAmps(st, 230), false)
 		if st.Connected && st.DemandA > 0 && why == "" && l.finished == "" {
 			why = "a loadpoint wants to charge"
@@ -752,6 +766,10 @@ func (m *Manager) step(ctx context.Context) {
 			LatencyUpS:   m.learner.LatencyUp(key, CmdLatencyS),
 			EntryOffsetA: m.learner.EntryOffset(key),
 		})
+		if p := m.derateLocked(l, lps[len(lps)-1], m.ctl.SetpointOf(l.name), m.meterVolts, now); p > 0 {
+			last := &lps[len(lps)-1]
+			last.MaxA = math.Min(last.MaxA, math.Max(p, st.MinA)*float64(phases))
+		}
 		m.noteDelivery(l, lps[len(lps)-1], volts, now)
 	}
 
@@ -890,6 +908,9 @@ func (m *Manager) readLive(cfgs []LpConfig) []error {
 			continue
 		}
 		l.live, l.liveAt, l.liveOK = sumCurrents(cur), time.Now(), true
+	}
+	for _, l := range m.lps {
+		l.readCarVolts()
 	}
 	return liveErr
 }
