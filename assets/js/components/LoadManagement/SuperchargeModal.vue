@@ -210,12 +210,14 @@ import { defineComponent, type PropType } from "vue";
 import type { LoadLoadpoint, LoadState, SuperchargeRequest } from "@/types/supercharge";
 import api from "@/api";
 import formatter from "@/mixins/formatter";
+import { addDays, dateParts, fromParts, HOUR_MS } from "@/utils/time";
 import GenericModal from "../Helper/GenericModal.vue";
 import { dayOffset, fmtDay } from "./format";
 import { carAhead, chargeFirstWrites, errorText } from "./state";
 
 const DAYS = 8;
 const MORNING = 8;
+const STEP_MS = 5 * 60 * 1000; // the minute list's steps
 const pad = (n: number) => String(n).padStart(2, "0");
 
 // Asks until when a loadpoint may supercharge. Day, hour and minute are always on screen and
@@ -268,7 +270,7 @@ export default defineComponent({
 					id: "morning",
 					label: this.$t(
 						`loadManagement.supercharge.${this.morningToday ? "todayAt" : "tomorrowAt"}`,
-						{ time: this.fmtHourMinute(new Date(2000, 0, 1, MORNING, 0)) }
+						{ time: this.fmtHourMinute(fromParts(2000, 0, 1, MORNING)) }
 					),
 				},
 			];
@@ -282,8 +284,8 @@ export default defineComponent({
 		},
 		// before 07:55 the next morning is still today
 		morningToday(): boolean {
-			const n = this.now;
-			return n.getHours() * 60 + n.getMinutes() < MORNING * 60 - 5;
+			const n = dateParts(this.now);
+			return n.hour * 60 + n.minute < MORNING * 60 - 5;
 		},
 		days() {
 			return Array.from({ length: DAYS }, (_, i) => ({ value: i, label: this.dayLabel(i) }));
@@ -299,14 +301,8 @@ export default defineComponent({
 		},
 		target(): Date | null {
 			if (this.noEnd) return null;
-			const n = this.now;
-			return new Date(
-				n.getFullYear(),
-				n.getMonth(),
-				n.getDate() + this.day,
-				this.hour,
-				this.minute
-			);
+			const n = dateParts(this.now);
+			return fromParts(n.year, n.month, n.day + this.day, this.hour, this.minute);
 		},
 		hourBad(): boolean {
 			return this.inPast && this.hourPast(this.hour);
@@ -422,17 +418,15 @@ export default defineComponent({
 			return m ? `${h} h ${m} min` : `${h} h`;
 		},
 		hourPast(h: number): boolean {
-			return this.day === 0 && h < this.now.getHours();
+			return this.day === 0 && h < dateParts(this.now).hour;
 		},
 		minutePast(m: number): boolean {
-			return (
-				this.day === 0 && this.hour === this.now.getHours() && m <= this.now.getMinutes()
-			);
+			const n = dateParts(this.now);
+			return this.day === 0 && this.hour === n.hour && m <= n.minute;
 		},
 		dayLabel(i: number, lower = false): string {
-			const n = this.now;
-			const d = new Date(n.getFullYear(), n.getMonth(), n.getDate() + i);
-			return fmtDay(d, n, (k) => this.$t(k), this.$i18n.locale, lower);
+			const d = addDays(this.now, i);
+			return fmtDay(d, this.now, (k) => this.$t(k), this.$i18n.locale, lower);
 		},
 		open({ index, title, active, until }: SuperchargeRequest) {
 			this.index = index;
@@ -463,8 +457,7 @@ export default defineComponent({
 		},
 		// the first five-minute step at least five minutes away
 		earliest(): Date {
-			const step = 5 * 60 * 1000;
-			return new Date(Math.ceil((this.now.getTime() + step) / step) * step);
+			return new Date(Math.ceil((this.now.getTime() + STEP_MS) / STEP_MS) * STEP_MS);
 		},
 		// a stop that is gone or too close moves to the earliest one
 		keepAhead() {
@@ -476,28 +469,26 @@ export default defineComponent({
 			}
 		},
 		presetTarget(id: string): Date {
-			const n = this.now;
 			if (id === "morning") {
-				const day = n.getDate() + (this.morningToday ? 0 : 1);
-				return new Date(n.getFullYear(), n.getMonth(), day, MORNING, 0);
+				const n = dateParts(this.now);
+				return fromParts(n.year, n.month, n.day + (this.morningToday ? 0 : 1), MORNING);
 			}
 			// "+2 h" lands on the nearest five minutes, as the minute list has them
-			const at = new Date(n.getTime() + Number(id) * 3600 * 1000);
-			at.setMinutes(Math.round(at.getMinutes() / 5) * 5, 0, 0);
-			return at;
+			const at = this.now.getTime() + Number(id) * HOUR_MS;
+			return new Date(Math.round(at / STEP_MS) * STEP_MS);
 		},
 		same(d: Date): boolean {
+			const { hour, minute } = dateParts(d);
 			return (
-				dayOffset(d, this.now) === this.day &&
-				d.getHours() === this.hour &&
-				d.getMinutes() === this.minute
+				dayOffset(d, this.now) === this.day && hour === this.hour && minute === this.minute
 			);
 		},
 		set(d: Date) {
 			// a stop further out than the day list reaches is shown on its last day
 			this.day = Math.max(0, Math.min(DAYS - 1, dayOffset(d, this.now)));
-			this.hour = d.getHours();
-			this.minute = d.getMinutes();
+			const { hour, minute } = dateParts(d);
+			this.hour = hour;
+			this.minute = minute;
 		},
 		choose(id: string) {
 			this.error = "";

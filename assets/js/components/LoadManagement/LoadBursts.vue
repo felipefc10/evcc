@@ -170,6 +170,7 @@
 import { defineComponent } from "vue";
 import api from "@/api";
 import formatter from "@/mixins/formatter";
+import { timeZone } from "@/utils/time";
 import Card from "../Helper/Card.vue";
 import { fmtDayShort } from "./format";
 import { exitKey, exitLabel } from "./state";
@@ -319,7 +320,7 @@ export default defineComponent({
 		dayOf(r: BurstRecord): string {
 			if (!r.at) return "";
 			const d = new Date(r.at);
-			if (d.toDateString() === new Date().toDateString()) {
+			if (this.isToday(d)) {
 				return this.$t("loadManagement.supercharge.today");
 			}
 			return fmtDayShort(d, this.$i18n?.locale);
@@ -327,6 +328,7 @@ export default defineComponent({
 		fmtAt(at?: string): string {
 			if (!at) return "";
 			return new Intl.DateTimeFormat(this.$i18n?.locale, {
+				timeZone: timeZone(),
 				hour: "2-digit",
 				minute: "2-digit",
 				second: "2-digit",

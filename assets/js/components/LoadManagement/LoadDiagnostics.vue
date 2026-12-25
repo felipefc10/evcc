@@ -434,7 +434,7 @@ export default defineComponent({
 			return c.error ? "—" : carStatus(c, (k, v) => this.$t(k, v || {}));
 		},
 		dayOf(d: Date): string {
-			if (d.toDateString() === new Date().toDateString()) {
+			if (this.isToday(d)) {
 				return this.$t("loadManagement.supercharge.todayLower");
 			}
 			return fmtDayShort(d, this.$i18n?.locale);
