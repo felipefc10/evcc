@@ -172,7 +172,7 @@ func (site *Site) runCarDetection(ctx context.Context, excluded *atomic.Pointer[
 			name := lpConfigName(id, lp, lpDevices)
 			st := lp.SuperchargeState()
 			l := supercharge.LocLp{
-				Name: name, Title: st.Title, Connected: st.Connected, Enabled: st.Enabled,
+				Name: name, Title: st.Title, Connected: st.Connected, Charging: st.Charging, Enabled: st.Enabled,
 				OfferedA: st.OfferedA, MinA: st.MinA, MaxA: st.MaxA,
 				DefaultVehicle: lp.GetDefaultVehicleRef(),
 			}

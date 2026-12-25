@@ -20,6 +20,7 @@ type locWorld struct {
 	defVeh map[string]string
 	plug   bool
 	done   bool                              // the car says it finished by itself
+	draws  bool                              // x sees its car draw
 	away   bool                              // the dumb charger's geofence reports no car
 	pilot  func(now float64) (float64, bool) // what the car reports
 	probes map[string]float64
@@ -38,7 +39,7 @@ func (w *locWorld) step() LocDecision {
 		x = min(x, p) // the probe lowers what x offers
 	}
 	lps := []LocLp{
-		{Name: "x", Title: "Wallbox", Connected: w.xOn, Enabled: w.xOn, OfferedA: x, MinA: w.xMin, MaxA: 32, Vehicle: w.owner["x"], DefaultVehicle: w.defVeh["x"]},
+		{Name: "x", Title: "Wallbox", Connected: w.xOn, Charging: w.draws, Enabled: w.xOn, OfferedA: x, MinA: w.xMin, MaxA: 32, Vehicle: w.owner["x"], DefaultVehicle: w.defVeh["x"]},
 		{Name: "l", Title: "Dumb", Connected: w.owner["l"] == "v" && !w.away, Enabled: w.lA > 0, OfferedA: w.lA, MinA: 6, MaxA: 32, Vehicle: w.owner["l"], DefaultVehicle: w.defVeh["l"]},
 	}
 	car := LocCar{Title: "Tesla", StatusOK: true, Plugged: w.plug, CanProve: w.pilot != nil, Finished: w.done}
@@ -206,6 +207,32 @@ func TestLocateFinishedOnSmartChargerIsNotLifted(t *testing.T) {
 	w.done = false
 	_, amps := w.releases(120)
 	assert.Equal(t, []float64{20, 20}, amps)
+}
+
+func TestLocateFinishedAfterItsReleasesIsNotReleasedAgain(t *testing.T) {
+	// it charged on the Wallbox to its limit: wanting current again at the same pilot it is owed nothing
+	w := newWorld(t)
+	w.pilot = w.followsX()
+	w.run(30)
+	w.xA = 14
+	at, _ := w.releases(120)
+	require.Len(t, at, 2)
+	w.done = true
+	w.run(60)
+	w.done = false
+	at, _ = w.releases(120)
+	assert.Empty(t, at)
+}
+
+func TestLocateStaleFinishedCarThatDrawsIsReleased(t *testing.T) {
+	// its state stuck at done while the Wallbox sees it draw: held back at its own low setting otherwise
+	w := newWorld(t)
+	w.pilot = w.followsX()
+	w.done, w.draws = true, true
+	w.run(30)
+	w.xA = 14
+	_, amps := w.releases(120)
+	assert.Equal(t, []float64{14, 14}, amps)
 }
 
 func TestLocateFinishedCarStillRestsOnLeaving(t *testing.T) {
