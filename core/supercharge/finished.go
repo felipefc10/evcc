@@ -53,6 +53,16 @@ func (m *Manager) elsewhereLocked(name string) bool {
 	return false
 }
 
+// CarFinished reports whether the car of dumb loadpoint name says it finished by itself, on whichever
+// charger it is: the loadpoint's own finished state ends when the car is on another one
+func (m *Manager) CarFinished(name string) bool {
+	m.mu.Lock()
+	c := m.cfg.Loadpoints[name]
+	m.mu.Unlock()
+	v, ok := m.stateText(c.StateTopic)
+	return ok && strings.EqualFold(v, c.DoneValue)
+}
+
 // restA is what a finished loadpoint is held at, per phase
 func (m *Manager) restA(st LpState) int {
 	return int(m.restCurrentLocked(st.MinA))

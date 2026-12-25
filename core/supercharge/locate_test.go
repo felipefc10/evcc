@@ -19,6 +19,7 @@ type locWorld struct {
 	owner  map[string]string
 	defVeh map[string]string
 	plug   bool
+	done   bool                              // the car says it finished by itself
 	away   bool                              // the dumb charger's geofence reports no car
 	pilot  func(now float64) (float64, bool) // what the car reports
 	probes map[string]float64
@@ -40,7 +41,7 @@ func (w *locWorld) step() LocDecision {
 		{Name: "x", Title: "Wallbox", Connected: w.xOn, Enabled: w.xOn, OfferedA: x, MinA: w.xMin, MaxA: 32, Vehicle: w.owner["x"], DefaultVehicle: w.defVeh["x"]},
 		{Name: "l", Title: "Dumb", Connected: w.owner["l"] == "v" && !w.away, Enabled: w.lA > 0, OfferedA: w.lA, MinA: 6, MaxA: 32, Vehicle: w.owner["l"], DefaultVehicle: w.defVeh["l"]},
 	}
-	car := LocCar{Title: "Tesla", StatusOK: true, Plugged: w.plug, CanProve: w.pilot != nil}
+	car := LocCar{Title: "Tesla", StatusOK: true, Plugged: w.plug, CanProve: w.pilot != nil, Finished: w.done}
 	if w.pilot != nil && int(w.now)%5 == 0 {
 		car.Pilot, car.PilotOK = w.pilot(w.now)
 	}
@@ -152,6 +153,73 @@ func TestLocateLiftsWithThePilot(t *testing.T) {
 		}
 	}
 	assert.Equal(t, []float64{20, 32}, lifts)
+}
+
+// releases runs secs and returns when the car was released and to what current
+func (w *locWorld) releases(secs int) (at, amps []float64) {
+	for range secs {
+		if a, ok := w.step().Release["v"]; ok {
+			at, amps = append(at, w.now), append(amps, a)
+		}
+	}
+	return at, amps
+}
+
+func TestLocateFinishedCarIsNotReleased(t *testing.T) {
+	// a full car plugged into the Wallbox is placed there but gets no command, which could wake it.
+	// Once it wants current again it is released as after a fresh proof, to the pilot it sees then.
+	w := newWorld(t)
+	w.pilot = w.followsX()
+	w.done = true
+	w.run(30)
+	w.xA = 14
+	at, _ := w.releases(120)
+	require.True(t, w.car().Proven)
+	assert.Equal(t, "v", w.owner["x"])
+	w.xA = 20 // the Wallbox offers more later
+	later, _ := w.releases(300)
+	assert.Empty(t, append(at, later...), "a finished car gets no command")
+
+	w.done = false
+	resumed := w.now
+	at, amps := w.releases(120)
+	require.Equal(t, []float64{20, 20}, amps)
+	assert.LessOrEqual(t, at[0]-resumed, 5.0, "at its next reading")
+	assert.InDelta(t, locReleaseS, at[1]-resumed, 1)
+}
+
+func TestLocateFinishedOnSmartChargerIsNotLifted(t *testing.T) {
+	// it charged on the Wallbox and finished there right after the proof: neither the second release
+	// nor a higher pilot reaches it until it wants current again
+	w := newWorld(t)
+	w.pilot = w.followsX()
+	w.run(30)
+	w.xA = 14
+	for len(w.step().Release) == 0 {
+		require.Less(t, w.now, 200.0, "never released")
+	}
+	w.done = true
+	w.xA = 20
+	at, _ := w.releases(300)
+	assert.Empty(t, at, "a finished car gets no command")
+
+	w.done = false
+	_, amps := w.releases(120)
+	assert.Equal(t, []float64{20, 20}, amps)
+}
+
+func TestLocateFinishedCarStillRestsOnLeaving(t *testing.T) {
+	// the rest current on unplugging is the safe value a dumb charger starts from: sent finished or not
+	w := newWorld(t)
+	w.pilot = w.followsX()
+	w.run(30)
+	w.xA = 14
+	w.run(120)
+	require.True(t, w.car().Proven)
+	w.done = true
+	w.run(30)
+	w.xOn, w.plug = false, false
+	assert.Contains(t, w.step().Rest, "v")
 }
 
 func TestLocateRestsOnLeaving(t *testing.T) {
