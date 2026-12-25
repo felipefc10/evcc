@@ -188,7 +188,7 @@ func (site *Site) runCarDetection(ctx context.Context, excluded *atomic.Pointer[
 
 		// read each car's own api, sparingly: cloud apis are rate limited
 		sample := n%carSampleS == 0
-		for _, vName := range pairs {
+		for lpName, vName := range pairs {
 			v, ok := vehicles[vName]
 			if !ok {
 				delete(cars, vName)
@@ -199,6 +199,7 @@ func (site *Site) runCarDetection(ctx context.Context, excluded *atomic.Pointer[
 			c.PilotOK = false
 			cg, canProve := api.Cap[api.CurrentGetter](v)
 			c.CanProve = canProve
+			c.Finished = site.supercharge.CarFinished(lpName)
 			if sample {
 				if cs, ok := api.Cap[api.ChargeState](v); ok {
 					status, err := cs.Status()

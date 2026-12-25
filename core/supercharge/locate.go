@@ -52,6 +52,7 @@ type LocCar struct {
 	CanProve bool    // the car reports the pilot it sees
 	PilotOK  bool    // Pilot was sampled on this step
 	Pilot    float64 // A, the pilot the car sees
+	Finished bool    // its own state says it finished charging by itself
 }
 
 // LocAssign gives a loadpoint a vehicle ("" takes it away)
@@ -305,7 +306,9 @@ func (l *Locator) Step(now float64, pairs map[string]string, lps []LocLp, cars m
 			// on a smart charger the car's own setting must never hold the pilot back (a supercharge
 			// burst offers more than the line). Lifted to each new highest pilot rather than straight to
 			// the maximum: some car apis refuse a setting above the pilot the car sees right now.
-			if lift := min(r, home.MaxA); t.provenOn != "" && lift > t.lifted {
+			// A finished car gets no command, any could wake it: it is lifted at the first reading after
+			// it wants current again.
+			if lift := min(r, home.MaxA); t.provenOn != "" && lift > t.lifted && !car.Finished {
 				t.lifted = lift
 				d.Release[vName] = lift
 			}
@@ -345,6 +348,9 @@ func (l *Locator) Step(now float64, pairs map[string]string, lps []LocLp, cars m
 			t.placedOn = ""
 		}
 
+		if t.releaseAt > 0 && car.Finished {
+			t.releaseAt = now + locReleaseS // waits with the lift
+		}
 		if t.releaseAt > 0 && now >= t.releaseAt {
 			if t.provenOn != "" && t.lifted > 0 {
 				d.Release[vName] = t.lifted

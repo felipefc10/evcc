@@ -159,6 +159,21 @@ func TestFinishedNotWhileOnAnotherCharger(t *testing.T) {
 	assert.Empty(t, view(m, "lp-2").Finished, "the car finished on the Wallbox, not here")
 }
 
+func TestCarFinishedWhereverItIs(t *testing.T) {
+	m, _, _ := twoCars(t, LpConfig{StateTopic: tmState})
+	assert.False(t, m.CarFinished("lp-2"), "no state yet")
+	for _, at := range []string{"lp-2", "lp-1"} {
+		m.cars = []CarLocation{{Loadpoint: "lp-2", At: at}}
+		say(m, "complete")
+		assert.True(t, m.CarFinished("lp-2"), at)
+		say(m, "Charging")
+		assert.False(t, m.CarFinished("lp-2"), at)
+	}
+	say(m, "Complete")
+	assert.False(t, m.CarFinished("lp-1"), "no state topic there")
+	assert.False(t, m.CarFinished("gone"))
+}
+
 // standDown runs steps until the controller stands lp-2 down, or gives up
 func standDown(t *testing.T, m *Manager) {
 	t.Helper()
