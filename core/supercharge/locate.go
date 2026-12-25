@@ -36,6 +36,7 @@ type LocLp struct {
 	Name           string // config name
 	Title          string
 	Connected      bool
+	Charging       bool // it sees its car draw
 	Enabled        bool
 	OfferedA       float64
 	MinA           float64
@@ -261,6 +262,10 @@ func (l *Locator) Step(now float64, pairs map[string]string, lps []LocLp, cars m
 			manualOn = owner
 		}
 
+		// a finished car is not released, any command could wake it: that waits until it wants current
+		// again. One that draws there is not finished, whatever a stale state says.
+		waits := func() bool { return car.Finished && !byName[t.provenOn].Charging }
+
 		// evidence from a new pilot reading
 		if car.PilotOK && car.CanProve {
 			r := car.Pilot
@@ -306,9 +311,7 @@ func (l *Locator) Step(now float64, pairs map[string]string, lps []LocLp, cars m
 			// on a smart charger the car's own setting must never hold the pilot back (a supercharge
 			// burst offers more than the line). Lifted to each new highest pilot rather than straight to
 			// the maximum: some car apis refuse a setting above the pilot the car sees right now.
-			// A finished car gets no command, any could wake it: it is lifted at the first reading after
-			// it wants current again.
-			if lift := min(r, home.MaxA); t.provenOn != "" && lift > t.lifted && !car.Finished {
+			if lift := min(r, home.MaxA); t.provenOn != "" && lift > t.lifted && !waits() {
 				t.lifted = lift
 				d.Release[vName] = lift
 			}
@@ -348,8 +351,8 @@ func (l *Locator) Step(now float64, pairs map[string]string, lps []LocLp, cars m
 			t.placedOn = ""
 		}
 
-		if t.releaseAt > 0 && car.Finished {
-			t.releaseAt = now + locReleaseS // waits with the lift
+		if t.releaseAt > 0 && waits() {
+			t.releaseAt = now + locReleaseS // sent again only after the lift itself
 		}
 		if t.releaseAt > 0 && now >= t.releaseAt {
 			if t.provenOn != "" && t.lifted > 0 {
