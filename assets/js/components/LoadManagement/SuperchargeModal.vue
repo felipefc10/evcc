@@ -314,7 +314,7 @@ export default defineComponent({
 			return !!this.target && this.target.getTime() <= this.now.getTime();
 		},
 		stateKey(): string {
-			return this.noEnd ? "none" : `${this.day}-${this.hour}-${this.minute}`;
+			return this.target ? this.target.toISOString() : "none";
 		},
 		changed(): boolean {
 			return this.stateKey !== this.initial;
@@ -446,7 +446,7 @@ export default defineComponent({
 			this.initialText = active && until ? this.untilText : "";
 			clearInterval(this.ticker);
 			this.ticker = setInterval(() => {
-				this.now = new Date();
+				this.tick();
 				if (!this.active || this.changed) this.keepAhead();
 			}, 30000);
 			(this.$refs["modal"] as InstanceType<typeof GenericModal> | undefined)?.open();
@@ -454,6 +454,12 @@ export default defineComponent({
 		closed() {
 			this.error = "";
 			clearInterval(this.ticker);
+		},
+		// the day is counted from today: past midnight the same date is one day less
+		tick() {
+			const now = new Date();
+			this.day -= dayOffset(now, this.now);
+			this.now = now;
 		},
 		// the first five-minute step at least five minutes away
 		earliest(): Date {
@@ -543,7 +549,7 @@ export default defineComponent({
 			}
 		},
 		save() {
-			this.now = new Date();
+			this.tick();
 			if (this.inPast) return;
 			this.post(true, this.target ? this.target.toISOString() : "");
 		},
