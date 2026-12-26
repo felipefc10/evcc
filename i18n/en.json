@@ -1727,7 +1727,8 @@
       "scStoodDown": "Supercharge stood down: {reason}",
       "scTooWarm": "Supercharge waits: charger too warm",
       "firstOther": "{name} charges first",
-      "noRoom": "No room under the line"
+      "noRoom": "No room under the line",
+      "derated": "Bringing back full current after a voltage drop"
     },
     "card": {
       "allowed": "Allowed",
@@ -1794,6 +1795,10 @@
         "thrift": {
           "title": "Pauses and safety",
           "subtitle": "Riding out dips, breaker-budget limits, and what happens when the meter stops answering"
+        },
+        "derate": {
+          "title": "Voltage drop protection",
+          "subtitle": "When a car has cut its own current, and how to bring it back. For the chargers where it is switched on."
         }
       },
       "fields": {
@@ -1912,6 +1917,50 @@
         "leaseS": {
           "label": "Charger lease",
           "help": "How long a leased charger keeps its current without hearing from evcc. Then it drops to the limit-while-off current (at least the charger minimum) by itself, so a lost network or a stopped evcc cannot overload the meter. Over the line it is shorter: in a burst, the time left until the burst ends; otherwise what the meter can still stand. At most 120 s: at the line a 2.5 kVA step trips the meter in about 70 s."
+        },
+        "derateLowFrac": {
+          "label": "Cut current, from",
+          "help": "Lowest share of the allowed current that still counts as a cut. A car drawing less has another reason."
+        },
+        "derateHighFrac": {
+          "label": "Cut current, up to",
+          "help": "Highest share of the allowed current that counts as a cut. A Tesla cuts to 75 %."
+        },
+        "derateHoldS": {
+          "label": "Act after",
+          "help": "How long the car must draw that little. The allowed current must also have been steady for 20 s."
+        },
+        "derateDipA": {
+          "label": "Dip to",
+          "help": "Current during the dip, at least the charger's minimum."
+        },
+        "derateDipS": {
+          "label": "Dip for",
+          "help": "Shorter dips cleared a Tesla only sometimes. 0 skips the dip and restarts at once."
+        },
+        "derateClearFrac": {
+          "label": "Fixed when back above",
+          "help": "Share of the earlier current the car must reach again."
+        },
+        "derateClearS": {
+          "label": "Fixed within",
+          "help": "Time the car has for that after a dip, or once it draws again after a restart."
+        },
+        "derateRelapseS": {
+          "label": "Restart if back within",
+          "help": "If the car cuts its current again this soon after it was fixed, the charge is restarted instead of dipped."
+        },
+        "derateRestarts": {
+          "label": "Most restarts",
+          "help": "Per plug-in. After that the car keeps its lower current until it is unplugged, so weak grid voltage or a car that limits itself does not cause endless restarts. A restart also waits the time set in \"Wait before resuming\". 0 never restarts."
+        },
+        "derateMaxSoc": {
+          "label": "Not from battery level",
+          "help": "From this level on a car lowers its current by itself. 100 means no limit."
+        },
+        "derateCableOhm": {
+          "label": "Not above cable resistance",
+          "help": "Voltage lost between the meter and the car, per amp. Above this the cable or a plug is the problem, the car is right to cut, and nothing is done."
         }
       },
       "locked": "Viewing only. Log in as admin to change these settings.",
@@ -1955,7 +2004,10 @@
       "fastOf": "{name} fast charger",
       "undoWas": "Undo (was {value})",
       "meterUriPlaceholder": "evcc grid meter",
-      "breakerTopicPlaceholder": "not sent"
+      "breakerTopicPlaceholder": "not sent",
+      "derate": "Voltage drop protection",
+      "derateShort": "Some cars (Tesla) cut their current after a drop in grid voltage and keep it cut. This brings it back with a short dip to a low current and, if that fails, by briefly stopping and resuming the charge. Needs the car's own voltage from this charger's charge meter. A car set under \"Car on this charger\" is also protected on the other chargers. Left alone while supercharging.",
+      "unitRestarts": "restarts"
     },
     "bursts": {
       "title": "Burst history",

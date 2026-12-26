@@ -1701,7 +1701,8 @@
       "scStoodDown": "Supercarga suspensa: {reason}",
       "scTooWarm": "Supercarga à espera: carregador demasiado quente",
       "firstOther": "{name} carrega primeiro",
-      "noRoom": "Sem margem abaixo da linha"
+      "noRoom": "Sem margem abaixo da linha",
+      "derated": "A recuperar a corrente depois de uma queda de tensão"
     },
     "card": {
       "allowed": "Permitido",
@@ -1768,6 +1769,10 @@
         "thrift": {
           "title": "Pausas e segurança",
           "subtitle": "Aguentar quebras e o que acontece quando o contador não responde"
+        },
+        "derate": {
+          "title": "Proteção contra quedas de tensão",
+          "subtitle": "Quando um carro reduziu a sua corrente e como a recuperar. Para os carregadores onde está ligada."
         }
       },
       "fields": {
@@ -1886,6 +1891,50 @@
         "leaseS": {
           "label": "Prazo do carregador",
           "help": "Quanto tempo um carregador com prazo mantém a corrente sem notícias do evcc. Depois desce sozinho para a corrente com a gestão desligada (pelo menos o mínimo do carregador), para que uma falha de rede ou um evcc parado não sobrecarreguem o contador. Acima da linha é mais curto: num burst, o tempo que falta até ao fim do burst; fora disso, o que o contador ainda aguenta. No máximo 120 s: na linha, um salto de 2,5 kVA dispara o contador em cerca de 70 s."
+        },
+        "derateLowFrac": {
+          "label": "Corrente reduzida, desde",
+          "help": "Menor parte da corrente permitida que ainda conta como redução. Se o carro consumir menos, o motivo é outro."
+        },
+        "derateHighFrac": {
+          "label": "Corrente reduzida, até",
+          "help": "Maior parte da corrente permitida que conta como redução. Um Tesla reduz para 75 %."
+        },
+        "derateHoldS": {
+          "label": "Agir ao fim de",
+          "help": "Tempo que o carro tem de consumir tão pouco. A corrente permitida também tem de estar estável há 20 s."
+        },
+        "derateDipA": {
+          "label": "Descer para",
+          "help": "Corrente durante a descida, pelo menos o mínimo do carregador."
+        },
+        "derateDipS": {
+          "label": "Descer durante",
+          "help": "Descidas mais curtas só resultaram às vezes num Tesla. 0 salta a descida e reinicia logo."
+        },
+        "derateClearFrac": {
+          "label": "Resolvido acima de",
+          "help": "Parte da corrente anterior a que o carro tem de voltar."
+        },
+        "derateClearS": {
+          "label": "Resolvido em",
+          "help": "Tempo que o carro tem para isso depois da descida ou, num reinício, desde que volta a consumir."
+        },
+        "derateRelapseS": {
+          "label": "Reiniciar se voltar em",
+          "help": "Se o carro reduzir de novo a corrente tão cedo, o carregamento é reiniciado em vez de descer."
+        },
+        "derateRestarts": {
+          "label": "Máximo de reinícios",
+          "help": "Por cada vez que o carro é ligado. Depois disso o carro fica com a corrente mais baixa até ser desligado, para que uma rede fraca ou um carro que se limita a si próprio não causem reinícios sem fim. Um reinício também espera o tempo de \"Esperar antes de retomar\". 0 nunca reinicia."
+        },
+        "derateMaxSoc": {
+          "label": "Não a partir da bateria a",
+          "help": "A partir deste nível o carro baixa a corrente por si. 100 significa sem limite."
+        },
+        "derateCableOhm": {
+          "label": "Não acima da resistência do cabo",
+          "help": "Tensão perdida entre o medidor e o carro, por ampere. Acima disto o problema é o cabo ou uma ficha, o carro faz bem em reduzir, e nada é feito."
         }
       },
       "locked": "Só leitura. Inicie sessão como admin para alterar estas definições.",
@@ -1929,7 +1978,10 @@
       "fastOf": "Carregador rápido {name}",
       "undoWas": "Anular (era {value})",
       "meterUriPlaceholder": "contador da rede do evcc",
-      "breakerTopicPlaceholder": "não enviado"
+      "breakerTopicPlaceholder": "não enviado",
+      "derate": "Proteção contra quedas de tensão",
+      "derateShort": "Alguns carros (Tesla) reduzem a corrente depois de uma queda da tensão da rede e não voltam a subi-la. Uma descida curta para pouca corrente resolve; se não chegar, o carregamento para por instantes e retoma. Precisa da tensão no carro, dada pelo medidor de carga deste carregador. Um carro escolhido em \"Carro neste carregador\" também fica protegido nos outros carregadores. Durante a supercarga não faz nada.",
+      "unitRestarts": "reinícios"
     },
     "bursts": {
       "title": "Histórico de picos",

@@ -1,6 +1,8 @@
 package supercharge
 
 import (
+	"bytes"
+	"encoding/json"
 	"math"
 	"testing"
 
@@ -262,8 +264,16 @@ func TestLeaseOldExportKeepsDefault(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	exp.Config.Settings.LeaseS = 0 // an export from before the lease
-	if err := m.Import(exp); err != nil {
+	raw, err := json.Marshal(exp)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw = bytes.Replace(raw, []byte(`"leaseS":60,`), nil, 1) // an export from before the lease
+	var old Backup
+	if err := json.Unmarshal(raw, &old); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.Import(old); err != nil {
 		t.Fatal(err)
 	}
 	if got := m.cfg.Settings.LeaseS; got != 60 {

@@ -99,6 +99,8 @@ type LpConfig struct {
 	StateTopic string `json:"stateTopic"`
 	// DoneValue is the StateTopic value meaning the car finished by itself
 	DoneValue string `json:"doneValue"`
+	// Derate clears a car's derate after a voltage drop (derate.go)
+	Derate bool `json:"derate"`
 }
 
 // Config is the persisted configuration, settings included
@@ -220,7 +222,7 @@ type managedLp struct {
 	der        derate // derate.go
 	carVolts   float64
 	carVoltsAt time.Time
-	noCarVolts bool // the charge meter reports no voltage
+	noCarVolts bool // this loadpoint's charge meter reports no voltage
 }
 
 type feedValue struct {
@@ -766,12 +768,18 @@ func (m *Manager) step(ctx context.Context) {
 			LatencyUpS:   m.learner.LatencyUp(key, CmdLatencyS),
 			EntryOffsetA: m.learner.EntryOffset(key),
 		})
-		if p := m.derateLocked(l, lps[len(lps)-1], m.ctl.SetpointOf(l.name), m.meterVolts, now); p > 0 {
-			last := &lps[len(lps)-1]
-			last.MaxA = math.Min(last.MaxA, math.Max(p, st.MinA)*float64(phases))
+		last := &lps[len(lps)-1]
+		dipA, restart := m.derateLocked(l, *last, st.Soc, m.ctl.SetpointOf(l.name), m.meterVolts, now)
+		if dipA > 0 {
+			last.MaxA = math.Min(last.MaxA, math.Max(dipA, st.MinA)*float64(phases))
 		}
-		m.noteDelivery(l, lps[len(lps)-1], volts, now)
+		if restart {
+			// the controller stops a car that wants nothing, and resumes it after its usual pause
+			last.Wants, last.Finished = false, true
+		}
+		m.noteDelivery(l, *last, volts, now)
 	}
+	m.holdWaitingLocked(lps)
 
 	temp := m.hottest(cfgs)
 
@@ -910,7 +918,7 @@ func (m *Manager) readLive(cfgs []LpConfig) []error {
 		l.live, l.liveAt, l.liveOK = sumCurrents(cur), time.Now(), true
 	}
 	for _, l := range m.lps {
-		l.readCarVolts()
+		m.readCarVolts(l)
 	}
 	return liveErr
 }
@@ -1496,6 +1504,17 @@ type Backup struct {
 	Bursts  []BurstRecord   `json:"bursts"`
 }
 
+// UnmarshalJSON keeps the default of every setting the export does not have yet
+func (b *Backup) UnmarshalJSON(raw []byte) error {
+	type plain Backup
+	p := plain{Config: DefaultConfig()}
+	if err := json.Unmarshal(raw, &p); err != nil {
+		return err
+	}
+	*b = Backup(p)
+	return nil
+}
+
 // Export returns everything load management keeps, for moving it to another installation
 func (m *Manager) Export() (Backup, error) {
 	m.mu.Lock()
@@ -1523,10 +1542,6 @@ func (m *Manager) Import(b Backup) error {
 	}
 	// supercharge is armed here, by hand: ticks from the file name another installation's loadpoints
 	next.Settings.Supercharge = map[string]int64{}
-	// an export from before the charger lease has no leaseS; 0 is below its limit, so unset
-	if next.Settings.LeaseS == 0 {
-		next.Settings.LeaseS = DefaultSettings().LeaseS
-	}
 	if err := next.Settings.Validate(); err != nil {
 		return err
 	}

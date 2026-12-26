@@ -345,6 +345,23 @@
 								</div>
 							</div>
 						</div>
+						<div class="form-check form-switch mt-3 mb-0">
+							<input
+								:id="`lm-derate-${lp.index}`"
+								:checked="lpConfig(lp.name).derate"
+								class="form-check-input"
+								type="checkbox"
+								role="switch"
+								@change="saveLpFrom(lp.name, 'derate', $event)"
+							/>
+							<label
+								class="form-check-label fw-bold"
+								:for="`lm-derate-${lp.index}`"
+							>
+								{{ $t("loadManagement.settings.derate") }}
+							</label>
+							<div class="form-text">{{ $t("loadManagement.settings.derateShort") }}</div>
+						</div>
 						<Feedback :msg="feedback[`lp-${lp.name}`]" />
 						<div
 							v-if="lp.vehicleApi || dumbCar(lp.name)"
@@ -790,6 +807,113 @@ export default defineComponent({
 						{ key: "leaseS", unit: "s", min: 15, max: 120, step: 1, digits: 0, def: 60 },
 					],
 				},
+				{
+					id: "derate",
+					fields: [
+						{
+							key: "derateLowFrac",
+							unit: "%",
+							min: 0.3,
+							max: 0.85,
+							step: 0.05,
+							digits: 2,
+							scale: 100,
+							def: 0.6,
+						},
+						{
+							key: "derateHighFrac",
+							unit: "%",
+							min: 0.5,
+							max: 0.9,
+							step: 0.05,
+							digits: 2,
+							scale: 100,
+							def: 0.85,
+						},
+						{
+							key: "derateHoldS",
+							unit: "s",
+							min: 5,
+							max: 300,
+							step: 5,
+							digits: 0,
+							def: 15,
+						},
+						{
+							key: "derateDipA",
+							unit: "A",
+							min: 2,
+							max: 16,
+							step: 1,
+							digits: 0,
+							def: 5,
+						},
+						{
+							key: "derateDipS",
+							unit: "s",
+							min: 0,
+							max: 120,
+							step: 1,
+							digits: 0,
+							def: 24,
+						},
+						{
+							key: "derateClearFrac",
+							unit: "%",
+							min: 0.55,
+							max: 0.95,
+							step: 0.05,
+							digits: 2,
+							scale: 100,
+							def: 0.9,
+						},
+						{
+							key: "derateClearS",
+							unit: "s",
+							min: 20,
+							max: 300,
+							step: 5,
+							digits: 0,
+							def: 60,
+						},
+						{
+							key: "derateRelapseS",
+							unit: "s",
+							min: 0,
+							max: 3600,
+							step: 60,
+							digits: 0,
+							def: 600,
+						},
+						{
+							key: "derateRestarts",
+							unit: this.$t("loadManagement.settings.unitRestarts"),
+							min: 0,
+							max: 20,
+							step: 1,
+							digits: 0,
+							def: 3,
+						},
+						{
+							key: "derateMaxSoc",
+							unit: "%",
+							min: 50,
+							max: 100,
+							step: 1,
+							digits: 0,
+							def: 95,
+						},
+						{
+							key: "derateCableOhm",
+							unit: "Ω",
+							min: 0.1,
+							max: 3,
+							step: 0.05,
+							digits: 2,
+							def: 0.7,
+						},
+					],
+				},
 			];
 		},
 		tiles() {
@@ -982,6 +1106,7 @@ export default defineComponent({
 					leaseTopic: "",
 					stateTopic: "",
 					doneValue: "Complete",
+					derate: false,
 				}
 			);
 		},

@@ -3,12 +3,15 @@ package supercharge
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
 	"math"
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/evcc-io/evcc/api"
 )
 
 // LpView is one loadpoint as published to the UI
@@ -45,6 +48,7 @@ type LpView struct {
 	FeedAgeS         *float64   `json:"feedAgeS"`
 	VehicleAPI       bool       `json:"vehicleApi"`
 	Finished         string     `json:"finished,omitempty"` // why the car finished by itself
+	Derated          bool       `json:"derated,omitempty"`  // a dip or a restart clears its derate now
 }
 
 // MeterView is the meter as published
@@ -251,7 +255,7 @@ func (m *Manager) stateLocked() State {
 		v := LpView{
 			Index: l.index, Name: l.name, Title: ls.Title, Vehicle: ls.Vehicle, Mode: ls.Mode,
 			Priority: ls.Priority, Connected: ls.Connected, Charging: ls.Charging,
-			Wants: l.wants(ls), Finished: l.finished,
+			Wants: l.wants(ls), Finished: l.finished, Derated: l.der.clearing(),
 			DemandA: ls.DemandA, MinA: ls.MinA, MaxA: m.carMaxA(lc, ls), Phases: max(ls.Phases, 1),
 			Paused: true, Fast: lc.Fast, Soc: ls.Soc, LimitSoc: ls.LimitSoc, VehicleAPI: ls.VehicleAPI,
 			Forecast: m.forecast(l, ls),
@@ -426,6 +430,30 @@ func (m *Manager) Selftest(ctx context.Context) []Check {
 			} else {
 				note(st.Title+" temperature", "no reading yet: unknown is never treated as cool, bursting is not blocked by it")
 			}
+		}
+	}
+
+	for _, l := range lps {
+		if !cfg.Loadpoints[l.name].Derate {
+			continue
+		}
+		// the car's voltage: from its own charge meter, or from a dumb charger's for that charger's
+		// car on this loadpoint (carVoltsFromLocked)
+		var from []string
+		for _, src := range lps {
+			_, dumb := cfg.DumbCars[src.name]
+			if src != l && !dumb {
+				continue
+			}
+			if _, err := src.lp.SuperchargeCarVolts(); !errors.Is(err, api.ErrNotAvailable) {
+				from = append(from, src.lp.SuperchargeState().Title)
+			}
+		}
+		name := l.lp.SuperchargeState().Title + " voltage drop"
+		if len(from) > 0 {
+			add(name, true, "protection on, the car's voltage comes from the charge meter of %s", strings.Join(from, ", "))
+		} else {
+			add(name, false, "protection on, but no charge meter reports the car's voltage: nothing is done")
 		}
 	}
 

@@ -9,8 +9,10 @@ export interface ReasonFormat {
   duration: (s: number) => string;
 }
 
-// Why a car held at 0 A waits: a car ahead of it in the order, or no room under the line.
+// Why a car held at 0 A waits: a restart after a voltage drop, a car ahead of it in the order, or
+// no room under the line.
 export function waitReason(lp: LoadLoadpoint, state: LoadState, t: T): string {
+  if (lp.derated) return t("loadManagement.reason.derated");
   const ahead = carAhead(lp, state);
   return ahead
     ? t("loadManagement.reason.firstOther", { name: ahead.title })
