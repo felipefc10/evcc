@@ -1727,7 +1727,8 @@
       "scStoodDown": "Supercharge ausgesetzt: {reason}",
       "scTooWarm": "Supercharge wartet: Wallbox zu warm",
       "firstOther": "{name} lädt zuerst",
-      "noRoom": "Kein Platz unter der Grenze"
+      "noRoom": "Kein Platz unter der Grenze",
+      "derated": "Holt nach einem Spannungseinbruch den vollen Strom zurück"
     },
     "card": {
       "allowed": "Erlaubt",
@@ -1794,6 +1795,10 @@
         "thrift": {
           "title": "Pausen und Sicherheit",
           "subtitle": "Einbrüche überbrücken und was passiert, wenn der Zähler schweigt"
+        },
+        "derate": {
+          "title": "Schutz bei Spannungseinbruch",
+          "subtitle": "Wann ein Auto seinen Strom selbst gesenkt hat und wie er zurückkommt. Für die Lader, an denen der Schutz an ist."
         }
       },
       "fields": {
@@ -1912,6 +1917,50 @@
         "leaseS": {
           "label": "Lader-Frist",
           "help": "So lange hält ein Lader mit Frist seinen Strom ohne Nachricht von evcc. Danach fällt er selbst auf den Strom bei ausgeschaltetem Lastmanagement zurück (mindestens das Lader-Minimum), damit ein Netzwerkausfall oder ein gestopptes evcc den Zähler nicht überlastet. Über der Linie ist sie kürzer: im Burst die Restzeit bis zum Ende des Bursts, sonst was der Zähler noch aushält. Höchstens 120 s: an der Linie löst ein Sprung von 2,5 kVA den Zähler nach etwa 70 s aus."
+        },
+        "derateLowFrac": {
+          "label": "Gesenkter Strom, ab",
+          "help": "Kleinster Anteil am erlaubten Strom, der noch als gesenkt gilt. Nimmt das Auto weniger, hat das einen anderen Grund."
+        },
+        "derateHighFrac": {
+          "label": "Gesenkter Strom, bis",
+          "help": "Größter Anteil am erlaubten Strom, der als gesenkt gilt. Ein Tesla senkt auf 75 %."
+        },
+        "derateHoldS": {
+          "label": "Eingreifen nach",
+          "help": "So lange muss das Auto so wenig nehmen. Der erlaubte Strom muss außerdem 20 s gleich geblieben sein."
+        },
+        "derateDipA": {
+          "label": "Absenken auf",
+          "help": "Strom während des Absenkens, mindestens das Minimum des Laders."
+        },
+        "derateDipS": {
+          "label": "Absenken für",
+          "help": "Kürzeres Absenken half beim Tesla nur manchmal. 0 überspringt es und startet gleich neu."
+        },
+        "derateClearFrac": {
+          "label": "Behoben ab",
+          "help": "Anteil am früheren Strom, den das Auto wieder erreichen muss."
+        },
+        "derateClearS": {
+          "label": "Behoben innerhalb von",
+          "help": "So viel Zeit hat das Auto dafür nach dem Absenken, oder nach einem Neustart, sobald es wieder Strom nimmt."
+        },
+        "derateRelapseS": {
+          "label": "Neustart bei Rückfall innerhalb von",
+          "help": "Senkt das Auto seinen Strom so bald wieder, wird das Laden neu gestartet statt abgesenkt."
+        },
+        "derateRestarts": {
+          "label": "Höchstens",
+          "help": "Pro Anstecken. Danach behält das Auto den niedrigeren Strom bis zum Abstecken, damit ein schwaches Netz oder ein Auto, das sich selbst begrenzt, keine endlosen Neustarts auslöst. Ein Neustart wartet auch die Zeit aus „Warten vor Fortsetzen“ ab. 0 startet nie neu."
+        },
+        "derateMaxSoc": {
+          "label": "Nicht ab Ladestand",
+          "help": "Ab diesem Ladestand senkt ein Auto den Strom von selbst. 100 heißt keine Grenze."
+        },
+        "derateCableOhm": {
+          "label": "Nicht über Kabelwiderstand",
+          "help": "Spannungsverlust zwischen Zähler und Auto pro Ampere. Darüber liegt es am Kabel oder an einem Stecker, das Auto senkt zu Recht, und es passiert nichts."
         }
       },
       "locked": "Nur Ansicht. Als Admin anmelden, um diese Einstellungen zu ändern.",
@@ -1955,7 +2004,10 @@
       "fastOf": "{name} schnelle Wallbox",
       "undoWas": "Rückgängig (war {value})",
       "meterUriPlaceholder": "Netzzähler von evcc",
-      "breakerTopicPlaceholder": "nicht gesendet"
+      "breakerTopicPlaceholder": "nicht gesendet",
+      "derate": "Schutz bei Spannungseinbruch",
+      "derateShort": "Manche Autos (Tesla) senken nach einem Einbruch der Netzspannung ihren Strom und lassen ihn niedrig. Ein kurzes Absenken auf wenig Strom holt ihn zurück; reicht das nicht, wird das Laden kurz gestoppt und fortgesetzt. Braucht die Spannung am Auto vom Ladezähler dieses Laders. Ein unter „Auto an diesem Lader“ gewähltes Auto ist auch an den anderen Ladern geschützt. Während Supercharge passiert nichts.",
+      "unitRestarts": "Neustarts"
     },
     "bursts": {
       "title": "Boost-Verlauf",

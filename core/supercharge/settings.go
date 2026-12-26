@@ -59,6 +59,19 @@ type Settings struct {
 	// when evcc has not renewed its lease for this long while balancing (lease.go)
 	LeaseS float64 `json:"leaseS"`
 
+	// a car that cut its own current after a voltage drop (LpConfig.Derate, derate.go)
+	DerateLowFrac   float64 `json:"derateLowFrac"`   // derated: it draws between these fractions
+	DerateHighFrac  float64 `json:"derateHighFrac"`  // of its setpoint
+	DerateHoldS     float64 `json:"derateHoldS"`     // for this long
+	DerateCableOhm  float64 `json:"derateCableOhm"`  // above it the voltage is lost in the cable, not the grid
+	DerateMaxSoc    float64 `json:"derateMaxSoc"`    // from this battery level a car tapers by itself, 100 for no limit
+	DerateDipA      float64 `json:"derateDipA"`      // the dip
+	DerateDipS      float64 `json:"derateDipS"`      // 0 restarts at once
+	DerateClearFrac float64 `json:"derateClearFrac"` // cleared: back above this fraction
+	DerateClearS    float64 `json:"derateClearS"`    // within this
+	DerateRelapseS  float64 `json:"derateRelapseS"`  // derated again this soon after: a restart, no dip
+	DerateRestarts  int     `json:"derateRestarts"`  // most restarts per plug-in, 0 for none
+
 	// Supercharge maps a loadpoint key to the epoch second it stands down at, 0 for indefinitely.
 	// A key being present means that loadpoint is ticked for supercharging.
 	Supercharge map[string]int64 `json:"supercharge"`
@@ -91,6 +104,17 @@ func DefaultSettings() Settings {
 		TrimMaxA:           2.0,
 		MaxTempC:           55.0,
 		LeaseS:             60.0,
+		DerateLowFrac:      0.60, // a Tesla cuts a quarter: with room for rounding and ripple
+		DerateHighFrac:     0.85,
+		DerateHoldS:        15.0,
+		DerateCableOhm:     0.7,
+		DerateMaxSoc:       95.0,
+		DerateDipA:         5.0,
+		DerateDipS:         24.0, // shorter dips cleared a Tesla only sometimes
+		DerateClearFrac:    0.90,
+		DerateClearS:       60.0,
+		DerateRelapseS:     600.0,
+		DerateRestarts:     3,
 		Supercharge:        map[string]int64{},
 	}
 }
@@ -147,6 +171,17 @@ var Limits = map[string]Limit{
 	"exitLeadFrac":       {0, 1, 0.05},
 	"floorDwellS":        {0, 60, 1},
 	"restartDwellS":      {0, 300, 5},
+	"derateLowFrac":      {0.3, 0.85, 0.05},
+	"derateHighFrac":     {0.5, 0.9, 0.05},
+	"derateHoldS":        {5, 300, 5},
+	"derateCableOhm":     {0.1, 3, 0.05},
+	"derateMaxSoc":       {50, 100, 1},
+	"derateDipA":         {2, 16, 1},
+	"derateDipS":         {0, 120, 1},
+	"derateClearFrac":    {0.55, 0.95, 0.05},
+	"derateClearS":       {20, 300, 5},
+	"derateRelapseS":     {0, 3600, 60},
+	"derateRestarts":     {0, 20, 1},
 }
 
 // BlindActions are the allowed blind actions
@@ -273,6 +308,17 @@ func (s *Settings) Sanitize() {
 	c("exitLeadFrac", &s.ExitLeadFrac)
 	c("floorDwellS", &s.FloorDwellS)
 	c("restartDwellS", &s.RestartDwellS)
+	c("derateLowFrac", &s.DerateLowFrac)
+	c("derateHighFrac", &s.DerateHighFrac)
+	c("derateHoldS", &s.DerateHoldS)
+	c("derateCableOhm", &s.DerateCableOhm)
+	c("derateMaxSoc", &s.DerateMaxSoc)
+	c("derateDipA", &s.DerateDipA)
+	c("derateDipS", &s.DerateDipS)
+	c("derateClearFrac", &s.DerateClearFrac)
+	c("derateClearS", &s.DerateClearS)
+	c("derateRelapseS", &s.DerateRelapseS)
+	ci("derateRestarts", &s.DerateRestarts)
 
 	s.RaiseTable = SanitiseTable(s.RaiseTable, CadenceDefault)
 	s.ReduceTable = SanitiseTable(s.ReduceTable, CadenceDefault)
@@ -288,6 +334,12 @@ func (s *Settings) Sanitize() {
 	}
 	if s.BaseTiStopS <= s.BaseTiAbortS {
 		s.BaseTiStopS = s.BaseTiAbortS + 30.0
+	}
+	if s.DerateLowFrac >= s.DerateHighFrac {
+		s.DerateLowFrac = round(s.DerateHighFrac-0.05, 2)
+	}
+	if s.DerateClearFrac <= s.DerateHighFrac {
+		s.DerateClearFrac = round(s.DerateHighFrac+0.05, 2)
 	}
 	if s.Supercharge == nil {
 		s.Supercharge = map[string]int64{}

@@ -32,6 +32,7 @@ export interface LoadLoadpoint {
   feedAgeS: number | null;
   vehicleApi: boolean;
   finished?: string;
+  derated?: boolean; // a dip or a restart clears its voltage drop limit now
 }
 
 // where car detection places a car configured on a dumb charger
@@ -171,6 +172,17 @@ export interface LoadSettings {
   trimMaxA: number;
   maxTempC: number;
   leaseS: number;
+  derateLowFrac: number;
+  derateHighFrac: number;
+  derateHoldS: number;
+  derateCableOhm: number;
+  derateMaxSoc: number;
+  derateDipA: number;
+  derateDipS: number;
+  derateClearFrac: number;
+  derateClearS: number;
+  derateRelapseS: number;
+  derateRestarts: number;
   supercharge: Record<string, number>;
 }
 
@@ -183,6 +195,7 @@ export interface LoadLpConfig {
   leaseTopic: string;
   stateTopic: string;
   doneValue: string;
+  derate: boolean;
 }
 
 export interface LoadConfig {

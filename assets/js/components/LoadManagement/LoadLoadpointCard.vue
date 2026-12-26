@@ -239,6 +239,7 @@ export default defineComponent({
 				parts.push(this.$t("loadManagement.reason.bursting"));
 				if (done) parts.push(done);
 			} else if (this.normal) {
+				if (this.lp.derated) parts.push(this.$t("loadManagement.reason.derated"));
 				parts.push(
 					this.$t("loadManagement.reason.measured", {
 						amps: this.fmtNumber(this.lp.measuredA, 1),
